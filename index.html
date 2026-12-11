@@ -449,8 +449,9 @@
     <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.caf" multiple>
   </div>
   <p class="tip" id="tipText">
-    Phone: place caseback on mic, tap Start. Desktop: use contact/piezo mic.<br>
-    Record 15+ sec in a quiet environment. Select multiple files to compare watches.
+    <strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Press the caseback against it, then tap Start.<br>
+    <strong>Desktop:</strong> use a contact/piezo mic — laptop mics can't pick up ticks.<br>
+    Record 15+ seconds in a quiet room. Select multiple files to compare watches.
   </p>
 </div>
 
@@ -581,6 +582,8 @@ let isStartingMic = false;
 let wakeLock = null;
 let liveTrace = null;   // { points, interval } from the last live analysis
 let liveBphHint = null; // { bph, suggestion } cached while the pattern mismatches
+let liveWeights = null; // band weights from the last good live analysis
+let recordStart = 0;    // performance.now() when the mic started
 
 // Results log for file uploads
 const resultsLog = [];
@@ -635,6 +638,7 @@ function getLiftAngle() {
 let timeDomainBuf = null;
 let animFrame = null;
 let lastResultsUpdate = 0;
+let wavePeak = 0;
 
 function processAndDraw() {
   if (!analyserNode || !isRecording) return;
@@ -646,23 +650,35 @@ function processAndDraw() {
   if (!timeDomainBuf) timeDomainBuf = new Float32Array(analyserNode.fftSize);
   analyserNode.getFloatTimeDomainData(timeDomainBuf);
 
+  let maxLevel = 0;
+  for (let i = 0; i < timeDomainBuf.length; i++) {
+    const a = Math.abs(timeDomainBuf[i]);
+    if (a > maxLevel) maxLevel = a;
+  }
+  // A ticking watch peaks around 1% of full scale, which on a fixed scale
+  // is a flat line. Zoom to the recent peak instead (decaying over ~1 s),
+  // with a floor so silence doesn't blow up into noise.
+  wavePeak = Math.max(maxLevel, wavePeak * 0.98, 0.0002);
+  const gain = 0.45 * h / wavePeak;
+
   waveCtx.strokeStyle = '#00d4ff';
   waveCtx.lineWidth = 1.5 * devicePixelRatio;
   waveCtx.beginPath();
   const step = w / timeDomainBuf.length;
   for (let i = 0; i < timeDomainBuf.length; i++) {
     const x = i * step;
-    const y = (1 - timeDomainBuf[i]) * h / 2;
+    const y = h / 2 - timeDomainBuf[i] * gain;
     i === 0 ? waveCtx.moveTo(x, y) : waveCtx.lineTo(x, y);
   }
   waveCtx.stroke();
+  waveCtx.fillStyle = '#4a5a7a';
+  waveCtx.font = `${10 * devicePixelRatio}px sans-serif`;
+  waveCtx.textAlign = 'right';
+  waveCtx.fillText(`zoom ×${Math.round(1 / wavePeak)}`, w - 4 * devicePixelRatio, 12 * devicePixelRatio);
 
-  let maxLevel = 0;
-  for (let i = 0; i < timeDomainBuf.length; i++) {
-    const a = Math.abs(timeDomainBuf[i]);
-    if (a > maxLevel) maxLevel = a;
-  }
-  levelBar.style.width = Math.min(100, maxLevel * 300) + '%';
+  // Level in decibels: -60 dBFS (empty) to -10 dBFS (full)
+  const db = 20 * Math.log10(Math.max(maxLevel, 1e-6));
+  levelBar.style.width = Math.max(0, Math.min(100, (db + 60) * 2)) + '%';
 
   const now = performance.now();
   if (now - lastResultsUpdate > 3000) { // analyze every 3s
@@ -690,13 +706,20 @@ const TG = {
   MIN_CONTRAST: 3,          // on-period vs off-period fold sharpness
   MIN_CORR: 0.2,            // segment-vs-reference profile correlation
   MIN_DURATION: 4,          // seconds
-  BPH_OPTIONS: [18000, 21600, 25200, 28800, 36000]
+  BPH_OPTIONS: [18000, 21600, 25200, 28800, 36000],
+  // Where a tick's energy lands depends on the watch, the case and the
+  // phone's mic, so the envelope is built per band and the bands that
+  // carry ticks are found from the recording itself.
+  BANDS: [[800, 1500], [1500, 2500], [2500, 4000], [4000, 6000], [6000, 9000], [9000, 13000], [13000, 16000]],
+  BAND_MIN_SNR: 2.5         // tick peak vs. noise in a band's folded profile
 };
 
-function tgHighPass(x, sr, fc) {
+// 2nd-order Butterworth high-pass ('hp') or low-pass ('lp')
+function tgBiquad(x, sr, type, fc) {
   const w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), al = Math.sin(w0) / (2 * 0.7071);
-  const a0 = 1 + al;
-  const b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+  const a0 = 1 + al, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+  const hp = type === 'hp';
+  const b0 = (hp ? (1 + c) : (1 - c)) / 2 / a0, b1 = (hp ? -(1 + c) : (1 - c)) / a0;
   const y = new Float32Array(x.length);
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let i = 0; i < x.length; i++) {
@@ -704,6 +727,10 @@ function tgHighPass(x, sr, fc) {
     x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
   }
   return y;
+}
+
+function tgHighPass(x, sr, fc) {
+  return tgBiquad(x, sr, 'hp', fc);
 }
 
 function tgMedian(arr) {
@@ -714,11 +741,11 @@ function tgMedian(arr) {
 }
 
 // Fold env[i0, i1) at a period of `periodBins` envelope bins into nb phase
-// bins (mean energy per phase bin). Each envelope bin is split linearly
-// between its two nearest phase bins so sub-bin timing survives the fold.
-// Returns the overall mean.
-function tgFold(env, i0, i1, periodBins, nb, out, wt) {
-  out.fill(0); wt.fill(0);
+// bins, as raw per-bin sums and weights (additive across ranges, since the
+// phase depends only on the absolute index). Each envelope bin is split
+// linearly between its two nearest phase bins so sub-bin timing survives.
+function tgFoldSums(env, i0, i1, periodBins, nb, sum, wt) {
+  sum.fill(0); wt.fill(0);
   const k = nb / periodBins;
   for (let i = i0; i < i1; i++) {
     const ph = (i + 0.5) * k - 0.5;
@@ -726,9 +753,14 @@ function tgFold(env, i0, i1, periodBins, nb, out, wt) {
     let b = fl % nb; if (b < 0) b += nb;
     const b2 = b + 1 === nb ? 0 : b + 1;
     const v = env[i];
-    out[b] += v * (1 - fr); wt[b] += 1 - fr;
-    out[b2] += v * fr; wt[b2] += fr;
+    sum[b] += v * (1 - fr); wt[b] += 1 - fr;
+    sum[b2] += v * fr; wt[b2] += fr;
   }
+}
+
+// Same fold as mean energy per phase bin; returns the overall mean.
+function tgFold(env, i0, i1, periodBins, nb, out, wt) {
+  tgFoldSums(env, i0, i1, periodBins, nb, out, wt);
   let tot = 0, n = 0;
   for (let b = 0; b < nb; b++) { tot += out[b]; n += wt[b]; }
   const mean = n ? tot / n : 0;
@@ -749,79 +781,160 @@ function tgSharpness(prof, mean, nb) {
 // beatError / amplitude are null when they can't be measured reliably;
 // patternOk is false when the beat pattern doesn't look like a tick + tock
 // half a period apart (almost always a wrong beat-rate setting).
-function analyzeBeats(samples, sr, beatInterval, liftAngle) {
+// opts.weights: per-band weights from a previous result (live mode).
+function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   const dur = samples.length / sr;
   if (dur < TG.MIN_DURATION) return null;
   const P0 = 2 * beatInterval; // nominal full period: tick + tock
 
-  // --- Energy envelope of the tick band ---
-  const x = tgHighPass(samples, sr, Math.min(2000, sr / 6));
+  // --- Per-band energy envelopes, each scaled to its own noise level ---
+  // Scaling makes a band's noise count the same wherever it is loud, so a
+  // noisy band can no longer bury faint ticks that sit in a quieter one.
   const bin = Math.max(1, Math.round(sr * TG.FINE_BIN_SEC));
   const bd = bin / sr;
-  const n = Math.floor(x.length / bin);
-  const env = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    let s = 0; const o = i * bin;
-    for (let j = 0; j < bin; j++) s += x[o + j] * x[o + j];
-    env[i] = s;
-  }
-
-  // Bumps, handling noise and speech carry thousands of ticks' worth of
-  // energy. Blank any period-long block that is far louder than typical,
-  // then clip what remains to a few times the usual per-beat peak.
+  const n = Math.floor(samples.length / bin);
   const blk = Math.max(1, Math.round(P0 / bd)), nBlk = Math.floor(n / blk);
   if (nBlk < 4) return null;
-  const blkMean = new Float64Array(nBlk), blkMax = new Float64Array(nBlk);
-  for (let k = 0; k < nBlk; k++) {
-    let s = 0, m = 0;
-    for (let i = k * blk; i < (k + 1) * blk; i++) { s += env[i]; if (env[i] > m) m = env[i]; }
-    blkMean[k] = s / blk; blkMax[k] = m;
-  }
-  const medMean = tgMedian(blkMean);
-  if (!(medMean > 0)) return null; // digital silence
-  const cap = 3 * tgMedian(blkMax);
-  for (let k = 0; k < nBlk; k++) {
-    const loud = blkMean[k] > 6 * medMean;
-    for (let i = k * blk; i < (k + 1) * blk; i++) {
-      if (loud) env[i] = medMean; else if (env[i] > cap) env[i] = cap;
+  const bands = [];
+  for (const [idx, [lo, hiNom]] of TG.BANDS.entries()) {
+    const hi = Math.min(hiNom, 0.45 * sr);
+    if (hi < lo * 1.3) continue;
+    let y = tgBiquad(samples, sr, 'hp', lo);
+    y = tgBiquad(tgBiquad(tgBiquad(y, sr, 'hp', lo), sr, 'lp', hi), sr, 'lp', hi);
+    const e = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let s = 0; const o = i * bin;
+      for (let j = 0; j < bin; j++) s += y[o + j] * y[o + j];
+      e[i] = s;
     }
+    const blkMean = new Float64Array(nBlk), blkMax = new Float64Array(nBlk);
+    for (let k = 0; k < nBlk; k++) {
+      let s = 0, m = 0;
+      for (let i = k * blk; i < (k + 1) * blk; i++) { s += e[i]; if (e[i] > m) m = e[i]; }
+      blkMean[k] = s / blk; blkMax[k] = m;
+    }
+    const noise = tgMedian(blkMean);
+    if (!(noise > 0)) continue; // nothing in this band
+    for (let i = 0; i < n; i++) e[i] /= noise;
+    for (let k = 0; k < nBlk; k++) { blkMean[k] /= noise; blkMax[k] /= noise; }
+    bands.push({ idx, lo, hi, e, blkMean, blkMax });
   }
-  for (let i = nBlk * blk; i < n; i++) if (env[i] > cap) env[i] = cap;
+  if (!bands.length) return null; // digital silence
+
+  // Bumps, handling noise and speech carry thousands of ticks' worth of
+  // energy across every band. Blank any period-long block that is far
+  // louder than typical, then clip what remains to a few times the usual
+  // per-beat peak.
+  const loud = new Uint8Array(nBlk);
+  for (let k = 0; k < nBlk; k++) {
+    let s = 0;
+    for (const b of bands) s += b.blkMean[k];
+    loud[k] = s / bands.length > 6 ? 1 : 0;
+  }
+  for (const b of bands) {
+    const cap = 3 * tgMedian(b.blkMax), e = b.e;
+    for (let k = 0; k < nBlk; k++) {
+      for (let i = k * blk; i < (k + 1) * blk; i++) {
+        if (loud[k]) e[i] = 1; else if (e[i] > cap) e[i] = cap;
+      }
+    }
+    for (let i = nBlk * blk; i < n; i++) if (e[i] > cap) e[i] = cap;
+  }
 
   const cf = TG.COARSE_FACTOR, nc = Math.floor(n / cf), cbd = bd * cf;
-  const envC = new Float32Array(nc);
-  for (let i = 0; i < nc; i++) {
-    let s = 0; const o = i * cf;
-    for (let j = 0; j < cf; j++) s += env[o + j];
-    envC[i] = s;
+  for (const b of bands) {
+    b.c = new Float32Array(nc);
+    for (let i = 0; i < nc; i++) {
+      let s = 0; const o = i * cf;
+      for (let j = 0; j < cf; j++) s += b.e[o + j];
+      b.c[i] = s;
+    }
   }
+  const mix = (w, key, len) => {
+    const out = new Float32Array(len);
+    bands.forEach((b, k) => { if (w[k] > 0) { const a = b[key]; for (let i = 0; i < len; i++) out[i] += w[k] * a[i]; } });
+    return out;
+  };
 
   // --- Coarse period search: fold at trial rates, keep the sharpest ---
   // Long recordings are searched in up to six 20 s chunks (cost grows with
   // the square of chunk length); the best chunk seeds the tracking below.
   const chunkSec = dur <= 30 ? dur : 20;
   const nChunks = dur <= 30 ? 1 : Math.min(6, Math.floor(dur / chunkSec));
+  const chunkStarts = [];
+  for (let c = 0; c < nChunks; c++) chunkStarts.push(nChunks === 1 ? 0 : c * (dur - chunkSec) / (nChunks - 1));
   const nbc = Math.max(8, Math.round(P0 / cbd));
   const profC = new Float64Array(nbc), wtC = new Float64Array(nbc);
   const step = 0.0005 / chunkSec * 86400; // 0.5 ms of drift across the chunk
-  let best = null;
-  for (let c = 0; c < nChunks; c++) {
-    const startSec = nChunks === 1 ? 0 : c * (dur - chunkSec) / (nChunks - 1);
-    const i0 = Math.floor(startSec / cbd), i1 = Math.min(nc, Math.floor((startSec + chunkSec) / cbd));
-    const scores = [];
-    let bs = -1, br = 0;
-    for (let r = -TG.MAX_RATE; r <= TG.MAX_RATE; r += step) {
-      const mean = tgFold(envC, i0, i1, P0 / (1 + r / 86400) / cbd, nbc, profC, wtC);
-      const s = tgSharpness(profC, mean, nbc);
-      scores.push(s);
-      if (s > bs) { bs = s; br = r; }
+  const search = (envC, starts) => {
+    let best = null;
+    for (const startSec of starts) {
+      const i0 = Math.floor(startSec / cbd), i1 = Math.min(nc, Math.floor((startSec + chunkSec) / cbd));
+      const scores = [];
+      let bs = -1, br = 0;
+      for (let r = -TG.MAX_RATE; r <= TG.MAX_RATE; r += step) {
+        const mean = tgFold(envC, i0, i1, P0 / (1 + r / 86400) / cbd, nbc, profC, wtC);
+        const s = tgSharpness(profC, mean, nbc);
+        scores.push(s);
+        if (s > bs) { bs = s; br = r; }
+      }
+      const med = tgMedian(scores);
+      const contrast = med > 0 ? bs / med : 0;
+      if (!best || contrast > best.contrast) best = { contrast, rate: br, startSec };
     }
-    const med = tgMedian(scores);
-    const contrast = med > 0 ? bs / med : 0;
-    if (!best || contrast > best.contrast) best = { contrast, rate: br, startSec };
+    return best;
+  };
+
+  const candidates = [];
+  // Live mode re-analyses every few seconds: reuse the band weights that
+  // worked last time, and only search again if they stop finding ticks.
+  if (opts.weights) {
+    const w = bands.map(b => opts.weights[b.idx] || 0);
+    if (w.some(v => v > 0)) {
+      const r = search(mix(w, 'c', nc), chunkStarts);
+      if (r.contrast >= TG.MIN_CONTRAST) candidates.push({ w, best: r });
+    }
   }
+  if (!candidates.length) {
+    // Pass 1: all bands at equal weight. Usually enough to find the rhythm;
+    // when it isn't (ticks confined to one narrow band), search each band
+    // alone and let the strongest one lead.
+    const equal = bands.map(() => 1);
+    const best0 = search(mix(equal, 'c', nc), chunkStarts);
+    candidates.push({ w: equal, best: best0 });
+    let seed = best0;
+    if (best0.contrast < TG.MIN_CONTRAST) {
+      bands.forEach((b, k) => {
+        const r = search(b.c, chunkStarts);
+        const w = bands.map((_, j) => j === k ? 1 : 0);
+        candidates.push({ w, best: r });
+        if (r.contrast > seed.contrast) seed = r;
+      });
+    }
+
+    // Pass 2: fold every band at the rhythm just found and weight each by
+    // its tick peak over its noise squared (a matched filter): bands with
+    // clear ticks dominate, bands with none drop out.
+    const i0 = Math.floor(seed.startSec / cbd), i1 = Math.min(nc, Math.floor((seed.startSec + chunkSec) / cbd));
+    const Ps = P0 / (1 + seed.rate / 86400) / cbd;
+    const w = bands.map(b => {
+      tgFold(b.c, i0, i1, Ps, nbc, profC, wtC);
+      const med = tgMedian(profC);
+      const sig = tgMedian(Array.from(profC, v => Math.abs(v - med))) * 1.4826;
+      let peak = 0;
+      for (let j = 0; j < nbc; j++) peak = Math.max(peak, profC[j] - med);
+      return sig > 0 && peak / sig >= TG.BAND_MIN_SNR ? peak / (sig * sig) : 0;
+    });
+    if (w.some(v => v > 0)) candidates.push({ w, best: search(mix(w, 'c', nc), [seed.startSec]) });
+  }
+  let pick = candidates[0];
+  for (const c of candidates) if (c.best.contrast > pick.best.contrast) pick = c;
+  const best = pick.best;
   const fail = { ok: false, contrast: best.contrast, duration: dur };
   if (best.contrast < TG.MIN_CONTRAST) return fail;
+  const env = mix(pick.w, 'e', n);
+  const bandsUsed = bands.filter((_, k) => pick.w[k] > 0).map(b => [b.lo, Math.round(b.hi)]);
+  const weights = TG.BANDS.map((_, k) => { const j = bands.findIndex(b => b.idx === k); return j >= 0 ? pick.w[j] : 0; });
 
   // --- Fine search on the full-resolution envelope ---
   const nb = 2 * Math.max(8, Math.round(P0 / (2 * TG.PHASE_BIN_SEC)));
@@ -838,15 +951,16 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle) {
   const P1bins = P1 / bd;
   const wb = P1 / nb;               // phase-bin width, seconds
 
-  // Reference profile (zero-mean, unit norm)
+  // Reference pattern: the chunk folded at the refined period. Each segment
+  // below is compared against the reference with that segment's own data
+  // taken out; otherwise, when the signal is faint, a segment partly matches
+  // itself, every lag is pulled toward zero, and the rate collapses onto the
+  // fine-search estimate with an error bar that is far too small.
+  const refSum = new Float64Array(nb), refWt = new Float64Array(nb);
+  tgFoldSums(env, f0, f1, P1bins, nb, refSum, refWt);
   const ref = new Float64Array(nb);
-  {
-    const mean = tgFold(env, f0, f1, P1bins, nb, prof, wt);
-    let ss = 0;
-    for (let b = 0; b < nb; b++) { ref[b] = prof[b] - mean; ss += ref[b] * ref[b]; }
-    const norm = Math.sqrt(ss) || 1;
-    for (let b = 0; b < nb; b++) ref[b] /= norm;
-  }
+  const segSum = new Float64Array(nb), segWt = new Float64Array(nb);
+  const ovSum = new Float64Array(nb), ovWt = new Float64Array(nb);
 
   // --- Phase tracking: where does the beat pattern sit in each short segment? ---
   const segSec = Math.min(2.5, Math.max(1, dur / 8));
@@ -864,11 +978,35 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle) {
   const q = new Float64Array(nb);
   const segs = new Array(nSeg).fill(null);
   const trackOne = (i, center) => {
-    const mean = tgFold(env, segStarts[i], segStarts[i] + segN, P1bins, nb, prof, wt);
+    const s0 = segStarts[i], s1 = s0 + segN;
+    tgFoldSums(env, s0, s1, P1bins, nb, segSum, segWt);
+    let tot = 0, tw = 0;
+    for (let b = 0; b < nb; b++) { tot += segSum[b]; tw += segWt[b]; }
+    const mean = tw ? tot / tw : 0;
+    for (let b = 0; b < nb; b++) prof[b] = segWt[b] > 1e-9 ? segSum[b] / segWt[b] : mean;
     let ss = 0;
     for (let b = 0; b < nb; b++) { q[b] = prof[b] - mean; ss += q[b] * q[b]; }
     const norm = Math.sqrt(ss);
     if (!(norm > 0)) return center;
+
+    // reference minus whatever part of this segment lies inside the chunk
+    const o0 = Math.max(s0, f0), o1 = Math.min(s1, f1);
+    if (o1 > o0) {
+      if (o0 === s0 && o1 === s1) { ovSum.set(segSum); ovWt.set(segWt); }
+      else tgFoldSums(env, o0, o1, P1bins, nb, ovSum, ovWt);
+    } else { ovSum.fill(0); ovWt.fill(0); }
+    let rt = 0, rw = 0;
+    for (let b = 0; b < nb; b++) { rt += refSum[b] - ovSum[b]; rw += refWt[b] - ovWt[b]; }
+    const rmean = rw > 0 ? rt / rw : 0;
+    let rs = 0;
+    for (let b = 0; b < nb; b++) {
+      const w = refWt[b] - ovWt[b];
+      ref[b] = (w > 1e-9 ? (refSum[b] - ovSum[b]) / w : rmean) - rmean;
+      rs += ref[b] * ref[b];
+    }
+    const rnorm = Math.sqrt(rs);
+    if (!(rnorm > 0)) return center;
+    for (let b = 0; b < nb; b++) ref[b] /= rnorm;
     const cc = [];
     for (let l = center - hw - 1; l <= center + hw + 1; l++) {
       let s = 0;
@@ -928,14 +1066,18 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle) {
   const rateErr = slopeErr * 86400;
 
   // --- De-drifted average beat pattern from the inlier segments ---
-  const avg = new Float64Array(nb);
-  for (const p of inl) {
-    const sh = ((Math.round(p.lagBins) % nb) + nb) % nb;
-    for (let b = 0; b < nb; b++) { let j = b + sh; if (j >= nb) j -= nb; avg[b] += p.prof[j]; }
-  }
-  const base = tgMedian(avg);
-  const sigma = (tgMedian(Array.from(avg, v => Math.abs(v - base))) * 1.4826) || 1e-30;
-  const z = Array.from(avg, v => (v - base) / sigma);
+  // (as z-scores against the pattern's own noise)
+  const zOf = (list) => {
+    const avg = new Float64Array(nb);
+    for (const p of list) {
+      const sh = ((Math.round(p.lagBins) % nb) + nb) % nb;
+      for (let b = 0; b < nb; b++) { let j = b + sh; if (j >= nb) j -= nb; avg[b] += p.prof[j]; }
+    }
+    const base = tgMedian(avg);
+    const sigma = (tgMedian(Array.from(avg, v => Math.abs(v - base))) * 1.4826) || 1e-30;
+    return Array.from(avg, v => (v - base) / sigma);
+  };
+  const z = zOf(inl);
   const at = (j) => z[((j % nb) + nb) % nb];
 
   let m1 = 0;
@@ -970,23 +1112,38 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle) {
   // Beat error: offset between the tick and tock patterns. Compare the log-
   // compressed patterns so all three escapement sounds count, not only the
   // loudest (which can be a different sound on tick and tock).
-  let beatError = null, tockLag = 0;
-  if (patternOk) {
-    const comp = (v) => v > 3 ? Math.log1p(v - 3) : 0;
-    const maxL = Math.min(eighth - 2, Math.round(0.006 / wb));
+  const comp = (v) => v > 3 ? Math.log1p(v - 3) : 0;
+  const maxL = Math.min(eighth - 2, Math.round(0.006 / wb));
+  const lagOf = (zz) => { // tock offset from half a period, in phase bins
+    let mm = 0;
+    for (let b = 1; b < nb; b++) if (zz[b] > zz[mm]) mm = b;
+    const g = (j) => zz[((j % nb) + nb) % nb];
     const xc = [];
     for (let l = -maxL - 1; l <= maxL + 1; l++) {
       let s = 0;
-      for (let j = -pre; j <= post; j++) s += comp(at(m1 + j)) * comp(at(m1 + j + half + l));
+      for (let j = -pre; j <= post; j++) s += comp(g(mm + j)) * comp(g(mm + j + half + l));
       xc.push(s);
     }
     let xb = 1;
     for (let k = 2; k < xc.length - 1; k++) if (xc[k] > xc[xb]) xb = k;
-    if (xc[xb] > 0) {
-      const a = xc[xb - 1], c2 = xc[xb + 1], den = a - 2 * xc[xb] + c2;
-      const frac = den < 0 ? 0.5 * (a - c2) / den : 0;
-      tockLag = xb - maxL - 1 + frac;
-      beatError = Math.abs(tockLag) * wb * 1000;
+    if (!(xc[xb] > 0)) return null;
+    const a = xc[xb - 1], c2 = xc[xb + 1], den = a - 2 * xc[xb] + c2;
+    return xb - maxL - 1 + (den < 0 ? 0.5 * (a - c2) / den : 0);
+  };
+  let beatError = null, tockLag = 0, beatErrorShaky = true;
+  if (patternOk) {
+    const lag = lagOf(z);
+    if (lag !== null) {
+      tockLag = lag;
+      beatError = Math.abs(lag) * wb * 1000;
+      // Faint signals give a beat error that wanders from one take to the
+      // next. Measure each half of the recording on its own: if the halves
+      // disagree, say the figure is uncertain rather than present it as fact.
+      if (inl.length >= 6) {
+        const mid = inl.length >> 1;
+        const la = lagOf(zOf(inl.slice(0, mid))), lb = lagOf(zOf(inl.slice(mid)));
+        if (la !== null && lb !== null) beatErrorShaky = Math.abs(Math.abs(la) - Math.abs(lb)) * wb * 1000 > 0.25;
+      }
     }
   }
 
@@ -1056,9 +1213,9 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle) {
   }
 
   return {
-    ok: true, rate, rateErr, beatError, amplitude, patternOk,
+    ok: true, rate, rateErr, beatError, beatErrorShaky, amplitude, patternOk,
     avgInterval: P / 2, beats: Math.round(quality * dur / (P / 2)),
-    duration: dur, contrast: best.contrast, quality, trace
+    duration: dur, contrast: best.contrast, quality, trace, bandsUsed, weights
   };
 }
 
@@ -1096,6 +1253,14 @@ async function startMic() {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
+    // iOS can suspend or interrupt the audio context when the mic switches
+    // the audio session over; nothing then flows and the app sits at 0 s.
+    if (audioCtx.state !== 'running') { try { await audioCtx.resume(); } catch (e) {} }
+    audioCtx.onstatechange = () => {
+      if (isRecording && audioCtx && audioCtx.state !== 'running' && audioCtx.state !== 'closed') {
+        audioCtx.resume().catch(() => {});
+      }
+    };
 
     sourceNode = audioCtx.createMediaStreamSource(micStream);
     filterNode = audioCtx.createBiquadFilter();
@@ -1117,6 +1282,8 @@ async function startMic() {
     recordedSampleRate = audioCtx.sampleRate;
     liveTrace = null;
     liveBphHint = null;
+    liveWeights = null;
+    wavePeak = 0;
     scriptNode.onaudioprocess = function(e) {
       // A queued callback can fire after stopMic() nulls audioCtx — bail out
       if (!isRecording) return;
@@ -1136,6 +1303,7 @@ async function startMic() {
 
     timeDomainBuf = null;
     lastResultsUpdate = 0;
+    recordStart = performance.now();
     isRecording = true;
     isStartingMic = false;
     micBtn.textContent = 'Stop';
@@ -1192,6 +1360,10 @@ function stopMic(skipAnalysis) {
 function fmtRate(rate) {
   return (rate >= 0 ? '+' : '') + rate.toFixed(1);
 }
+function fmtBeatError(r) {
+  if (r.beatError === null) return 'N/A';
+  return r.beatError.toFixed(2) + 'ms' + (r.beatErrorShaky ? ' (uncertain)' : '');
+}
 function rateClass(rate) {
   const a = Math.abs(rate);
   return a < 5 ? 'good' : a < 15 ? 'warn' : 'bad';
@@ -1222,7 +1394,8 @@ function updateLiveResults() {
       merged.set(src, written);
       written += src.length;
     }
-    result = analyzeBeats(merged, recordedSampleRate, getExpectedInterval(), getLiftAngle());
+    result = analyzeBeats(merged, recordedSampleRate, getExpectedInterval(), getLiftAngle(), { weights: liveWeights });
+    liveWeights = result && result.ok ? result.weights : null;
   }
 
   const copyBtn = $('copyLiveBtn');
@@ -1240,6 +1413,10 @@ function updateLiveResults() {
     if (result) {
       $('statusText').textContent = 'No clear tick signal — check the beat rate setting and hold the caseback against the mic.';
       $('statusText').className = 'status';
+    } else if (isRecording && recordedLen === 0 && performance.now() - recordStart > 2500) {
+      if (audioCtx) audioCtx.resume().catch(() => {});
+      $('statusText').textContent = 'No audio is arriving from the microphone. Tap Stop, then Start Microphone again.';
+      $('statusText').className = 'status';
     } else if (isRecording) {
       const bufSec = recordedLen / Math.max(1, recordedSampleRate);
       $('statusText').textContent = `Buffering audio... (${bufSec.toFixed(1)}s / ${LIVE_MIN_SEC}s minimum)`;
@@ -1251,7 +1428,7 @@ function updateLiveResults() {
     return;
   }
 
-  const { rate, rateErr, beatError, amplitude, avgInterval, beats, duration, patternOk } = result;
+  const { rate, rateErr, beatError, beatErrorShaky, amplitude, avgInterval, beats, duration, patternOk } = result;
   liveTrace = { points: result.trace, interval: getExpectedInterval() };
 
   $('rateVal').textContent = fmtRate(rate);
@@ -1261,7 +1438,7 @@ function updateLiveResults() {
     $('beatErrVal').className = 'result-value';
   } else {
     $('beatErrVal').textContent = beatError.toFixed(2);
-    $('beatErrVal').className = 'result-value ' + (beatError < 0.5 ? 'good' : beatError < 1.0 ? 'warn' : 'bad');
+    $('beatErrVal').className = 'result-value ' + (beatError < 0.5 ? 'good' : beatError < 1.0 ? 'warn' : 'bad') + (beatErrorShaky ? ' low-conf' : '');
   }
   $('ampVal').textContent = amplitude === null ? '--' : Math.round(amplitude);
   $('tickCountVal').textContent = beats;
@@ -1278,8 +1455,12 @@ function updateLiveResults() {
     statusMsg += ' — ' + bphMismatchText(bph, suggestion);
   } else if (result.quality < 0.7) {
     statusMsg += ' — signal keeps dropping out, hold the watch still against the mic';
+  } else if (amplitude === null && beatError !== null && beatErrorShaky) {
+    statusMsg += ' — signal too faint for amplitude, beat error uncertain';
   } else if (amplitude === null) {
     statusMsg += ' — signal too faint for amplitude';
+  } else if (beatError !== null && beatErrorShaky) {
+    statusMsg += ' — beat error uncertain';
   }
   $('statusText').textContent = statusMsg;
   $('statusText').className = 'status active';
@@ -1287,7 +1468,7 @@ function updateLiveResults() {
   copyBtn.style.display = '';
   copyBtn._liveResult = {
     rate: fmtRate(rate), rateErr: rateErr.toFixed(1),
-    beatError: beatError === null ? 'N/A' : beatError.toFixed(2) + 'ms',
+    beatError: fmtBeatError(result),
     amplitude: amplitude === null ? 'N/A' : Math.round(amplitude) + '° (lift angle ' + getLiftAngle() + '°)',
     avgInterval: (avgInterval * 1000).toFixed(3),
     beats, duration: duration.toFixed(1), bph,
@@ -1378,7 +1559,7 @@ function renderLog() {
         </div>
         <div class="result-entry-details">
           &plusmn;${r.rateErr.toFixed(1)} s/d &middot; ${entry.bph.toLocaleString()} BPH &middot; ${r.beats} beats &middot; ${r.duration.toFixed(1)}s<br>
-          Beat error: ${r.beatError === null ? 'N/A' : r.beatError.toFixed(2) + 'ms'} &middot;
+          Beat error: ${fmtBeatError(r)} &middot;
           Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '&deg; (lift ' + entry.liftAngle + '&deg;)'} &middot;
           Avg: ${(r.avgInterval * 1000).toFixed(3)}ms
         </div>
@@ -1420,7 +1601,7 @@ function copyResults() {
       lines.push(`${entry.name}: ${noResultText(entry)}`);
     } else {
       const r = entry.result;
-      lines.push(`${entry.name}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${r.beatError === null ? 'N/A' : r.beatError.toFixed(2) + 'ms'} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${entry.bph.toLocaleString()} BPH | ${r.beats} beats`);
+      lines.push(`${entry.name}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${fmtBeatError(r)} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${entry.bph.toLocaleString()} BPH | ${r.beats} beats`);
       if (!r.patternOk) lines.push('  (' + bphMismatchText(entry.bph, entry.suggestion) + ')');
     }
   }
@@ -1501,6 +1682,7 @@ resetBtn.addEventListener('click', function(e) {
 function reanalyzeCapture() {
   if (isRecording || !recordedLen) return;
   liveBphHint = null;
+  liveWeights = null;
   updateLiveResults();
   drawTrace();
 }
@@ -1536,9 +1718,7 @@ $('clearLogBtn').addEventListener('click', function(e) {
   renderLog();
 });
 
-const defaultTip = `<strong>Phone:</strong> Place caseback directly on the phone mic, then tap Start.<br>
-    <strong>Desktop:</strong> Use a contact/piezo mic — laptop mics can't pick up ticks.<br>
-    Record 15+ seconds in a quiet environment. Select multiple files to compare watches.`;
+const defaultTip = $('tipText').innerHTML;
 
 function resetMic() {
   stopMic(true);
@@ -1546,6 +1726,7 @@ function resetMic() {
   recordedLen = 0;
   liveTrace = null;
   liveBphHint = null;
+  liveWeights = null;
   $('rateVal').textContent = '--';
   $('rateVal').className = 'result-value';
   $('beatErrVal').textContent = '--';
