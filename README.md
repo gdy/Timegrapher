@@ -8,7 +8,7 @@ A single-file web app that measures mechanical watch accuracy using your phone's
 
 ### Live microphone
 1. Open in Safari (iOS) or any desktop browser
-2. Pick the watch's beat rate (and its lift angle, if you want amplitude)
+2. Pick your watch from the list to fill in its beat rate and lift angle, or leave the beat rate on **Auto-detect** and set the lift angle yourself. Optionally note the position (dial up, crown down…)
 3. Place the watch caseback against your phone's microphone. On an iPhone that's the small hole on the bottom edge, beside the charging port
 4. Tap **Start Microphone** — results appear after 5 seconds and keep refining over the most recent 30 seconds
 
@@ -24,12 +24,17 @@ The level bar is in decibels and the waveform zooms itself to the signal (the `z
 - Rate with a quoted uncertainty (typically ±0.2–0.4 s/d from a 15–30 s phone recording)
 - Beat error and amplitude measured from the averaged tick/tock pattern
 - Timing trace like a bench timegrapher: one dot per beat, tick and tock as two lines
-- Warns when the beat pattern doesn't fit the selected beat rate, and names the rate it does fit
+- Watch presets for common Rolex, Tudor, Omega, Seiko and Grand Seiko models and Swiss/Japanese movements. Each fills in the beat rate and lift angle and says where the lift angle comes from; when no lift angle is published, it says amplitude is approximate
+- Auto-detects the beat rate by folding at all five standard rates and keeping the one with the clearest tick/tock pattern. If it can't confirm the rate, it says so and gives its best guess
+- Warns when the beat pattern doesn't fit a beat rate you picked by hand, and names the rate it does fit
+- Notes the watch and position with each result, so readings in different positions can be compared
+- Remembers your settings in this browser
 - Finds the ticks whatever pitch they sit at: some recordings only carry them at 6–12 kHz, buried under low rumble
 - Ignores bumps, handling noise and stretches with no watch on the mic
 - Multi-file upload for comparing watches, with a copy-paste friendly results log
 - Works on iOS Safari, Chrome, Firefox, and desktop browsers
 - No server, no dependencies — everything runs client-side in a single HTML file
+- Audio never leaves the device. The only thing sent anywhere is one anonymous visit count on gdy.github.io: a single image request to [GoatCounter](https://www.goatcounter.com/) with the page as `/Timegrapher/`, the title, and the referring site's origin. There's no script and no cookie, and visitors with Global Privacy Control or Do Not Track set aren't counted. Local copies and forks send nothing; to count your own deployment, set `GOATCOUNTER_CODE` and `VISIT_COUNTER_HOST` in `index.html`
 
 ## Supported beat rates
 
@@ -45,9 +50,15 @@ The level bar is in decibels and the waveform zooms itself to the signal (the `z
 - Keep the watch still: position changes shift the rate, and the reading averages over them
 - Longer recordings give a tighter rate; amplitude needs a reasonably strong signal and shows `--` when the faint first sound of each beat can't be picked out
 - Amplitude depends on the lift angle setting. Most movements are 50–52°, but some differ by enough to matter, so look up your calibre
-- Beat error is the standard timegrapher figure: half the difference between the tick-to-tock and tock-to-tick intervals. It is marked *uncertain* (dimmed live) when the two halves of the recording disagree by more than 0.25 ms
+- Beat error is the standard timegrapher figure: half the difference between the tick-to-tock and tock-to-tick intervals. When the first sound of each beat (the unlock) is clear, it is timed from the unlock, as tg and bench timegraphers do; otherwise from the whole beat pattern. It is marked *uncertain* (dimmed live) when the two halves of the recording disagree by more than 0.25 ms
 - The quoted ± covers the measurement only. The phone's own audio clock is typically good to a few seconds per day, which no recording length can improve
+
+## Checked against reference recordings
+
+The engine was checked against the [timegrapher corpus](https://github.com/peterhudson/timegrapher-corpus) (CC0): bench-pickup recordings of real movements, each also read by [tg](https://github.com/vacaboja/tg). On a minute of each take, the beat rate was auto-detected correctly on all nine watches (28,800, 25,200 and 21,600 bph, including two co-axials and one recorded with voices in the room). Against tg's 10-minute readings, rate agreed within about 0.4 s/d on the watches that ran steadily (two drifted during their takes), beat error within about 0.15 ms, and amplitude within about 10°. The empty-stand recording gives no reading.
 
 ## Tech
 
 Single HTML file using the Web Audio API. A phone recording is too noisy to time ticks one by one, so the sound's energy envelope is folded at the watch's period: hundreds of beats stack into one clean average beat pattern. The audio is first split into seven bands from 0.8 to 16 kHz, each scaled by its own noise level; bands are then weighted by how clearly they show the beat (a matched filter), so the ticks are found wherever they are loudest relative to the background, and bands with only noise drop out. A search over period finds the fold that is sharpest; tracking that pattern's phase through the recording (each stretch compared against the pattern built from everything else, so it can't match itself) and fitting a robust line gives the rate and its uncertainty. The averaged pattern shows the escapement's separate sounds, so beat error comes from the offset between the tick and tock patterns, and amplitude from the time between the first sound (unlocking) and the last (drop) together with the lift angle.
+
+The analysis runs in a background worker built from the page's own code, so the live display stays smooth on a phone; if a browser won't start the worker, it runs on the page instead.

@@ -111,13 +111,6 @@
     font-weight: 700;
     font-size: 11px;
   }
-  .webview-overlay .share-icon,
-  .webview-overlay .dots-icon {
-    display: inline-block;
-    width: 16px; height: 16px;
-    vertical-align: middle;
-    margin: 0 2px;
-  }
 
   /* --- Main content --- */
   .main {
@@ -144,6 +137,7 @@
     margin-bottom: 10px;
     font-weight: normal;
   }
+  .card h2 .legend { text-transform: none; letter-spacing: 0; margin-left: 6px; }
 
   label {
     display: block;
@@ -243,7 +237,6 @@
   .btn-mic.recording { border-color: #e55; color: #e55; background: #3a1a1a; animation: pulse 1.5s infinite; }
   .btn-file { border-color: #555; color: #aaa; }
   .btn-file:hover { background: #252540; color: #ddd; }
-  .btn-reset { border-color: #444; color: #888; font-size: 11px; min-height: 32px; padding: 6px 12px; }
   .btn-copy { border-color: #2a6; color: #3c8; font-size: 11px; min-height: 32px; padding: 6px 12px; }
   .btn-copy:hover { background: #1a3a2a; }
   .btn-copy.copied { background: #2a6; color: #000; border-color: #2a6; }
@@ -339,6 +332,12 @@
     text-align: center;
     margin-bottom: 6px;
   }
+  .setting-note {
+    font-size: 11px;
+    color: #6b7a99;
+    margin: -6px 0 10px;
+    line-height: 1.4;
+  }
 
   /* --- Results log --- */
   .result-entry {
@@ -380,13 +379,9 @@
     margin-top: 3px;
   }
 
-  .pos { color: #00c853; }
-  .neg { color: #ff1744; }
 
   @media (max-width: 400px) {
     .card { padding: 10px 12px; }
-    .results-grid { grid-template-columns: 1fr; }
-    .result-box.wide { grid-column: 1; }
   }
 </style>
 </head>
@@ -420,14 +415,22 @@
 <!-- Settings -->
 <div class="card" id="mainApp">
   <h2>Settings</h2>
+  <label for="watchPreset">Watch</label>
+  <select id="watchPreset">
+    <option value="custom">Other / custom — set below</option>
+  </select>
+  <div class="setting-note" id="watchNote" style="display:none;"></div>
+
   <label for="bph">Beat Rate (BPH)</label>
   <select id="bph">
+    <option value="auto" selected>Auto-detect</option>
     <option value="18000">18,000 bph (2.5 Hz)</option>
     <option value="21600">21,600 bph (3 Hz)</option>
     <option value="25200">25,200 bph (3.5 Hz)</option>
-    <option value="28800" selected>28,800 bph (4 Hz)</option>
+    <option value="28800">28,800 bph (4 Hz)</option>
     <option value="36000">36,000 bph (5 Hz)</option>
   </select>
+  <div class="setting-note" id="bphAutoInfo" style="display:none;"></div>
 
   <label for="liftAngle">Lift Angle</label>
   <div class="range-row">
@@ -435,6 +438,18 @@
     <span class="range-val" id="liftVal">52°</span>
   </div>
   <div class="threshold-info">Used for amplitude only. Most movements are 50–52°; look up your caliber.</div>
+
+  <label for="position">Position</label>
+  <select id="position">
+    <option value="">Not noted</option>
+    <option>Dial up</option>
+    <option>Dial down</option>
+    <option>Crown down</option>
+    <option>Crown up</option>
+    <option>Crown left</option>
+    <option>Crown right</option>
+  </select>
+  <div class="threshold-info">Rate changes with position. Record the same watch in a few positions to compare.</div>
 </div>
 
 <!-- Controls -->
@@ -455,22 +470,14 @@
   </p>
 </div>
 
-<!-- Live mic timing strip + results (shown during mic recording) -->
-<div class="card" id="timingCard" style="display:none;">
-  <h2>Timing Trace <span style="text-transform:none;letter-spacing:0;"><span style="color:#00d4ff;">&#9679;</span> tick <span style="color:#ffab00;">&#9679;</span> tock</span></h2>
-  <div class="tick-dot-strip"><canvas id="dotCanvas"></canvas></div>
-  <div class="btn-row" style="justify-content:center;">
-    <button class="btn-reset" id="resetBtn">Reset</button>
-  </div>
-</div>
-
+<!-- Live mic results + timing trace (shown once the mic has been started) -->
 <div class="card" id="resultsCard" style="display:none;">
   <h2>Results</h2>
   <div class="results-grid">
     <div class="result-box wide">
       <div class="result-label">Rate</div>
       <div class="result-value" id="rateVal">--</div>
-      <div class="result-unit">seconds / day</div>
+      <div class="result-unit" id="rateUnit">seconds / day</div>
     </div>
     <div class="result-box">
       <div class="result-label">Beat Error</div>
@@ -482,21 +489,17 @@
       <div class="result-value" id="ampVal">--</div>
       <div class="result-unit">degrees</div>
     </div>
-    <div class="result-box">
-      <div class="result-label">Beats Analyzed</div>
-      <div class="result-value" id="tickCountVal">--</div>
-      <div class="result-unit">beats</div>
-    </div>
-    <div class="result-box">
-      <div class="result-label">Avg Interval</div>
-      <div class="result-value" id="avgIntVal">--</div>
-      <div class="result-unit">ms</div>
-    </div>
   </div>
   <p class="status" id="statusText"></p>
   <div class="btn-row" style="margin-top:10px; justify-content:center;">
     <button class="btn-copy" id="copyLiveBtn" style="display:none;">Copy Results</button>
+    <button class="btn-clear" id="resetBtn">Reset</button>
   </div>
+</div>
+
+<div class="card" id="timingCard" style="display:none;">
+  <h2>Timing Trace <span class="legend"><span style="color:#00d4ff;">&#9679;</span> tick <span style="color:#ffab00;">&#9679;</span> tock</span></h2>
+  <div class="tick-dot-strip"><canvas id="dotCanvas"></canvas></div>
 </div>
 
 <!-- Results log (file uploads accumulate here) -->
@@ -583,6 +586,8 @@ let wakeLock = null;
 let liveTrace = null;   // { points, interval } from the last live analysis
 let liveBphHint = null; // { bph, suggestion } cached while the pattern mismatches
 let liveWeights = null; // band weights from the last good live analysis
+let liveAutoBph = null;  // beat rate Auto-detect settled on this session
+let liveAutoMiss = 0;    // consecutive updates where that rate stopped fitting
 let recordStart = 0;    // performance.now() when the mic started
 
 // Results log for file uploads
@@ -608,6 +613,133 @@ function updateLiftDisplay() {
 liftSlider.oninput = updateLiftDisplay;
 updateLiftDisplay();
 
+// --- Watch presets ---
+// Beat rates are the makers' published figures. Lift angles are rarely
+// published, so each carries where it comes from; `lift: null` means no
+// figure was found, and amplitude then uses the usual 52° as an estimate.
+// Sources (checked Dec 2026): Sellita SW200-1 technical document (50°);
+// Seiko 6R35 specification sheet (53°); Citizen/Miyota 9015 manual (51°);
+// watchguy.co.uk lift-angle table (ETA 2824-2 50°, 2892-A2 52°, Valjoux 7750
+// 49°, Unitas 6497 44°); calibercorner.com and watchmaker forums for the
+// rest (Rolex 3135 52°, Rolex 3235 53–55°, Omega co-axial 38°, Omega 1861
+// 50°, Seiko 4R/NH/7S 53°, Tudor MT5402 49°).
+const WATCH_PRESETS = [
+  ['Rolex', [
+    { id: 'rolex-31xx', name: 'Rolex Submariner, GMT-Master II, Datejust, Explorer (older)', cal: 'cal. 3130 / 3135 / 3186', short: 'Rolex 31xx', bph: 28800, lift: 52 },
+    { id: 'rolex-32xx', name: 'Rolex Submariner, GMT-Master II, Datejust (current)', cal: 'cal. 3230 / 3235 / 3285', short: 'Rolex 32xx', bph: 28800, lift: 53, liftNote: 'sources give 53–55°' },
+    { id: 'rolex-41xx', name: 'Rolex Daytona', cal: 'cal. 4130 / 4131', short: 'Rolex Daytona', bph: 28800, lift: null }
+  ]],
+  ['Tudor', [
+    { id: 'tudor-mt54', name: 'Tudor Black Bay 58, Pelagos 39', cal: 'MT5400 / MT5402', short: 'Tudor MT54xx', bph: 28800, lift: 49, liftNote: 'from a single source' },
+    { id: 'tudor-mt56', name: 'Tudor Black Bay, Pelagos', cal: 'MT5602 / MT5612 / MT5652', short: 'Tudor MT56xx', bph: 28800, lift: null }
+  ]],
+  ['Omega', [
+    { id: 'omega-88xx', name: 'Omega Seamaster 300M, Aqua Terra, Planet Ocean (Master Chronometer)', cal: 'Co-Axial 8800 / 8900 family', short: 'Omega 8800/8900', bph: 25200, lift: 38, coaxial: true },
+    { id: 'omega-1120', name: 'Omega Seamaster 300M (older)', cal: 'cal. 1120 (ETA 2892-A2 base)', short: 'Omega 1120', bph: 28800, lift: 52, liftNote: 'sources give 50–52°' },
+    { id: 'omega-1861', name: 'Omega Speedmaster Moonwatch (hand-wound)', cal: 'cal. 861 / 1861', short: 'Omega 1861', bph: 21600, lift: 50 },
+    { id: 'omega-3861', name: 'Omega Speedmaster Moonwatch (2021 on)', cal: 'Co-Axial 3861', short: 'Omega 3861', bph: 21600, lift: null, coaxial: true }
+  ]],
+  ['Seiko & Grand Seiko', [
+    { id: 'seiko-4r', name: 'Seiko 5 Sports, SKX, Prospex, Presage, mod builds', cal: '4R35 / 4R36 / NH35 / NH36 / 7S26', short: 'Seiko 4R/NH', bph: 21600, lift: 53 },
+    { id: 'seiko-6r', name: 'Seiko Alpinist, Presage, Prospex', cal: '6R15 / 6R35', short: 'Seiko 6R', bph: 21600, lift: 53 },
+    { id: 'gs-9s6', name: 'Grand Seiko', cal: '9S65 / 9S68', short: 'Grand Seiko 9S6x', bph: 28800, lift: null },
+    { id: 'gs-9s8', name: 'Grand Seiko Hi-Beat', cal: '9S85 / 9S86', short: 'Grand Seiko 9S8x', bph: 36000, lift: null }
+  ]],
+  ['Swiss & Japanese movements', [
+    { id: 'eta-2824', name: 'Many Tissot, Hamilton, Oris, TAG Heuer, Longines', cal: 'ETA 2824-2 / Sellita SW200-1', short: 'ETA 2824 / SW200', bph: 28800, lift: 50 },
+    { id: 'eta-2892', name: 'Thinner Swiss automatics', cal: 'ETA 2892-A2', short: 'ETA 2892', bph: 28800, lift: 52, liftNote: 'sources give 50–52°' },
+    { id: 'val-7750', name: 'Swiss automatic chronographs', cal: 'Valjoux / ETA 7750', short: 'Valjoux 7750', bph: 28800, lift: 49 },
+    { id: 'pm-80', name: 'Tissot, Hamilton, Certina, Mido', cal: 'Powermatic 80 / H-10 / Caliber 80', short: 'Powermatic 80', bph: 21600, lift: null },
+    { id: 'eta-6497', name: 'Pocket-watch-size hand-wound', cal: 'ETA / Unitas 6497', short: 'Unitas 6497', bph: 18000, lift: 44 },
+    { id: 'miyota-9015', name: 'Microbrands', cal: 'Miyota 9015', short: 'Miyota 9015', bph: 28800, lift: 51 },
+    { id: 'miyota-8215', name: 'Budget automatics', cal: 'Miyota 8215', short: 'Miyota 8215', bph: 21600, lift: null }
+  ]]
+];
+const PRESET_BY_ID = {};
+const watchSelect = $('watchPreset');
+const posSelect = $('position');
+for (const [brand, items] of WATCH_PRESETS) {
+  const g = document.createElement('optgroup');
+  g.label = brand;
+  for (const p of items) {
+    PRESET_BY_ID[p.id] = p;
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = `${p.name} — ${p.cal}`;
+    g.appendChild(o);
+  }
+  watchSelect.appendChild(g);
+}
+const currentPreset = () => PRESET_BY_ID[watchSelect.value] || null;
+
+function updateWatchNote() {
+  const p = currentPreset(), el = $('watchNote');
+  if (!p) { el.style.display = 'none'; return; }
+  const lift = p.lift === null
+    ? 'no published lift angle, so amplitude uses 52° and is approximate'
+    : `lift angle ${p.lift}°` + (p.liftNote ? ` (${p.liftNote})` : '');
+  el.textContent = `${p.cal}: ${p.bph.toLocaleString()} bph, ${lift}.` +
+    (p.coaxial ? ' Co-axial escapements sound different from a lever, so treat amplitude as approximate.' : '');
+  el.style.display = '';
+}
+function applyPreset() {
+  const p = currentPreset();
+  if (p) {
+    bphSelect.value = String(p.bph);
+    liftSlider.value = p.lift === null ? 52 : p.lift;
+    updateLiftDisplay();
+  }
+  updateWatchNote();
+}
+// Changing the beat rate or lift angle by hand means it's no longer the preset
+function presetStillMatches() {
+  const p = currentPreset();
+  if (p && (bphSelect.value !== String(p.bph) || +liftSlider.value !== (p.lift === null ? 52 : p.lift))) {
+    watchSelect.value = 'custom';
+    updateWatchNote();
+  }
+}
+
+// Settings persist in this browser so a returning user starts where they left off
+const SETTINGS_KEY = 'timegrapher.settings';
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      watch: watchSelect.value, bph: bphSelect.value, lift: liftSlider.value, pos: posSelect.value
+    }));
+  } catch (e) { /* storage blocked: settings just don't persist */ }
+}
+function loadSettings() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) {}
+  if (!s || typeof s !== 'object') return;
+  const has = (sel, v) => [...sel.options].some(o => o.value === v);
+  if (has(bphSelect, s.bph)) bphSelect.value = s.bph;
+  const lift = parseInt(s.lift);
+  if (lift >= 30 && lift <= 70) liftSlider.value = lift;
+  if (has(posSelect, s.pos)) posSelect.value = s.pos;
+  if (has(watchSelect, s.watch)) watchSelect.value = s.watch;
+  updateLiftDisplay();
+  presetStillMatches();
+  updateWatchNote();
+}
+loadSettings();
+
+watchSelect.addEventListener('change', () => { applyPreset(); saveSettings(); });
+bphSelect.addEventListener('change', () => { presetStillMatches(); saveSettings(); updateAutoInfo(null); });
+liftSlider.addEventListener('input', presetStillMatches);
+liftSlider.addEventListener('change', saveSettings);
+posSelect.addEventListener('change', saveSettings);
+
+// What to record with each result: the watch (if a preset) and position
+function resultContext() {
+  const p = currentPreset();
+  return { watch: p ? p.short : '', position: posSelect.value };
+}
+function contextText(c) {
+  return [c.watch, c.position].filter(Boolean).join(' · ');
+}
+
 // --- Canvas sizing ---
 function sizeCanvas(canvas) {
   const rect = canvas.parentElement.getBoundingClientRect();
@@ -626,8 +758,10 @@ window.addEventListener('resize', () => {
 });
 setTimeout(() => { sizeCanvas(waveCanvas); sizeCanvas(dotCanvas); paintIdleCanvases(); }, 100);
 
-function getExpectedInterval() {
-  return 3600 / parseInt(bphSelect.value);
+// Selected beat rate, or null for Auto-detect
+function selectedBph() {
+  const v = parseInt(bphSelect.value);
+  return v > 0 ? v : null;
 }
 
 function getLiftAngle() {
@@ -661,14 +795,24 @@ function processAndDraw() {
   wavePeak = Math.max(maxLevel, wavePeak * 0.98, 0.0002);
   const gain = 0.45 * h / wavePeak;
 
+  // One vertical stroke per pixel column from that column's lowest to
+  // highest sample: far fewer path points than one per sample, and a click
+  // still shows at full height however many samples share its column.
   waveCtx.strokeStyle = '#00d4ff';
-  waveCtx.lineWidth = 1.5 * devicePixelRatio;
+  waveCtx.lineWidth = Math.max(1, devicePixelRatio);
   waveCtx.beginPath();
-  const step = w / timeDomainBuf.length;
-  for (let i = 0; i < timeDomainBuf.length; i++) {
-    const x = i * step;
-    const y = h / 2 - timeDomainBuf[i] * gain;
-    i === 0 ? waveCtx.moveTo(x, y) : waveCtx.lineTo(x, y);
+  const cols = Math.max(1, Math.floor(w)), per = timeDomainBuf.length / cols, mid = h / 2;
+  for (let c = 0; c < cols; c++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = Math.floor(c * per), e = Math.floor((c + 1) * per); i < e; i++) {
+      const v = timeDomainBuf[i];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (hi < lo) continue;
+    const x = c + 0.5;
+    waveCtx.moveTo(x, mid - hi * gain);
+    waveCtx.lineTo(x, mid - lo * gain + 1);
   }
   waveCtx.stroke();
   waveCtx.fillStyle = '#4a5a7a';
@@ -683,9 +827,7 @@ function processAndDraw() {
   const now = performance.now();
   if (now - lastResultsUpdate > 3000) { // analyze every 3s
     lastResultsUpdate = now;
-    // Defer heavy analysis to the next task so the frame paints first. Reset
-    // may land in between — don't resurrect the cards it just hid.
-    setTimeout(() => { if (isRecording) { updateLiveResults(); drawTrace(); } }, 0);
+    updateLiveResults(); // runs in the background; skipped while one is running
   }
 
   animFrame = requestAnimationFrame(processAndDraw);
@@ -704,6 +846,7 @@ const TG = {
   PHASE_BIN_SEC: 0.00025,   // folded-profile resolution
   MAX_RATE: 600,            // search range, s/d
   MIN_CONTRAST: 3,          // on-period vs off-period fold sharpness
+  UNPATTERNED_MIN_CONTRAST: 6, // ...when the fold shows no tick/tock pattern
   MIN_CORR: 0.2,            // segment-vs-reference profile correlation
   MIN_DURATION: 4,          // seconds
   BPH_OPTIONS: [18000, 21600, 25200, 28800, 36000],
@@ -714,23 +857,54 @@ const TG = {
   BAND_MIN_SNR: 2.5         // tick peak vs. noise in a band's folded profile
 };
 
-// 2nd-order Butterworth high-pass ('hp') or low-pass ('lp')
-function tgBiquad(x, sr, type, fc) {
+// 2nd-order Butterworth high-pass ('hp') or low-pass ('lp') coefficients
+// (b2 equals b0 for both)
+function tgBiquadCoefs(sr, type, fc) {
   const w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), al = Math.sin(w0) / (2 * 0.7071);
-  const a0 = 1 + al, a1 = -2 * c / a0, a2 = (1 - al) / a0;
-  const hp = type === 'hp';
-  const b0 = (hp ? (1 + c) : (1 - c)) / 2 / a0, b1 = (hp ? -(1 + c) : (1 - c)) / a0;
-  const y = new Float32Array(x.length);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for (let i = 0; i < x.length; i++) {
-    const v = b0 * (x[i] + x2) + b1 * x1 - a1 * y1 - a2 * y2;
-    x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
-  }
-  return y;
+  const a0 = 1 + al, hp = type === 'hp';
+  return {
+    b0: (hp ? (1 + c) : (1 - c)) / 2 / a0, b1: (hp ? -(1 + c) : (1 - c)) / a0,
+    a1: -2 * c / a0, a2: (1 - al) / a0
+  };
 }
 
-function tgHighPass(x, sr, fc) {
-  return tgBiquad(x, sr, 'hp', fc);
+// Energy envelope of each band at `bin`-sample resolution: a 4th-order
+// band-pass (two high-pass then two low-pass sections) run in one pass with
+// no intermediate buffers. Cached per audio buffer, since Auto-detect and
+// the beat-rate check analyse the same audio up to six times; none of this
+// depends on the beat rate.
+const tgBandCache = new WeakMap();
+function tgBandEnvelopes(samples, sr, bin) {
+  const hit = tgBandCache.get(samples);
+  if (hit && hit.sr === sr && hit.bin === bin) return hit.bands;
+  const n = Math.floor(samples.length / bin), bands = [];
+  for (const [idx, [lo, hiNom]] of TG.BANDS.entries()) {
+    const hi = Math.min(hiNom, 0.45 * sr);
+    if (hi < lo * 1.3) continue;
+    const H = tgBiquadCoefs(sr, 'hp', lo), L = tgBiquadCoefs(sr, 'lp', hi);
+    const hb0 = H.b0, hb1 = H.b1, ha1 = H.a1, ha2 = H.a2;
+    const lb0 = L.b0, lb1 = L.b1, la1 = L.a1, la2 = L.a2;
+    let p1 = 0, p2 = 0, q1 = 0, q2 = 0, r1 = 0, r2 = 0, s1 = 0, s2 = 0, t1 = 0, t2 = 0;
+    const e = new Float32Array(n);
+    for (let i = 0, o = 0; i < n; i++) {
+      let acc = 0;
+      for (let j = 0; j < bin; j++, o++) {
+        // Each stage's output history is the next stage's input history,
+        // so all four outputs are computed before any history moves on.
+        const x = samples[o];
+        const u = hb0 * (x + p2) + hb1 * p1 - ha1 * q1 - ha2 * q2;
+        const v = hb0 * (u + q2) + hb1 * q1 - ha1 * r1 - ha2 * r2;
+        const w = lb0 * (v + r2) + lb1 * r1 - la1 * s1 - la2 * s2;
+        const y = lb0 * (w + s2) + lb1 * s1 - la1 * t1 - la2 * t2;
+        p2 = p1; p1 = x; q2 = q1; q1 = u; r2 = r1; r1 = v; s2 = s1; s1 = w; t2 = t1; t1 = y;
+        acc += y * y;
+      }
+      e[i] = acc;
+    }
+    bands.push({ idx, lo, hi, e });
+  }
+  tgBandCache.set(samples, { sr, bin, bands });
+  return bands;
 }
 
 function tgMedian(arr) {
@@ -746,15 +920,20 @@ function tgMedian(arr) {
 // linearly between its two nearest phase bins so sub-bin timing survives.
 function tgFoldSums(env, i0, i1, periodBins, nb, sum, wt) {
   sum.fill(0); wt.fill(0);
+  if (i1 <= i0) return;
   const k = nb / periodBins;
+  // The phase advances by k bins per sample: step it instead of recomputing
+  // floor and modulo each time (this loop is most of the analysis time).
+  const ph0 = (i0 + 0.5) * k - 0.5, fl0 = Math.floor(ph0);
+  let b = fl0 % nb; if (b < 0) b += nb;
+  let fr = ph0 - fl0;
   for (let i = i0; i < i1; i++) {
-    const ph = (i + 0.5) * k - 0.5;
-    const fl = Math.floor(ph), fr = ph - fl;
-    let b = fl % nb; if (b < 0) b += nb;
     const b2 = b + 1 === nb ? 0 : b + 1;
     const v = env[i];
     sum[b] += v * (1 - fr); wt[b] += 1 - fr;
     sum[b2] += v * fr; wt[b2] += fr;
+    fr += k;
+    while (fr >= 1) { fr -= 1; if (++b === nb) b = 0; }
   }
 }
 
@@ -796,17 +975,9 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   const blk = Math.max(1, Math.round(P0 / bd)), nBlk = Math.floor(n / blk);
   if (nBlk < 4) return null;
   const bands = [];
-  for (const [idx, [lo, hiNom]] of TG.BANDS.entries()) {
-    const hi = Math.min(hiNom, 0.45 * sr);
-    if (hi < lo * 1.3) continue;
-    let y = tgBiquad(samples, sr, 'hp', lo);
-    y = tgBiquad(tgBiquad(tgBiquad(y, sr, 'hp', lo), sr, 'lp', hi), sr, 'lp', hi);
-    const e = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      let s = 0; const o = i * bin;
-      for (let j = 0; j < bin; j++) s += y[o + j] * y[o + j];
-      e[i] = s;
-    }
+  for (const src of tgBandEnvelopes(samples, sr, bin)) {
+    const { idx, lo, hi } = src;
+    const e = Float32Array.from(src.e); // scaled and clipped below; the cache stays raw
     const blkMean = new Float64Array(nBlk), blkMax = new Float64Array(nBlk);
     for (let k = 0; k < nBlk; k++) {
       let s = 0, m = 0;
@@ -888,12 +1059,18 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   const candidates = [];
   // Live mode re-analyses every few seconds: reuse the band weights that
   // worked last time, and only search again if they stop finding ticks.
+  // Auto-detect reuses one rate's weights for the others (opts.weightsOnly):
+  // which bands carry the ticks doesn't depend on the beat rate.
+  let weightsTry = null;
   if (opts.weights) {
     const w = bands.map(b => opts.weights[b.idx] || 0);
     if (w.some(v => v > 0)) {
-      const r = search(mix(w, 'c', nc), chunkStarts);
-      if (r.contrast >= TG.MIN_CONTRAST) candidates.push({ w, best: r });
+      weightsTry = search(mix(w, 'c', nc), chunkStarts);
+      if (weightsTry.contrast >= TG.MIN_CONTRAST) candidates.push({ w, best: weightsTry });
     }
+  }
+  if (!candidates.length && opts.weightsOnly && weightsTry) {
+    return { ok: false, contrast: weightsTry.contrast, duration: dur };
   }
   if (!candidates.length) {
     // Pass 1: all bands at equal weight. Usually enough to find the rhythm;
@@ -1108,6 +1285,11 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     else if (a < half - eighth && v > mOut) mOut = v;
   }
   const patternOk = z2max >= 5 && mOut < Math.max(8, 0.1 * mIn);
+  // Without a tick/tock pattern, only trust a strong fold. A real watch read
+  // at the wrong beat rate still folds sharply; a steady machine noise (a fan,
+  // mains hum, USB clicks) whose rhythm divides the period folds weakly into
+  // evenly spaced clusters, and once read −115 s/d off an empty stand.
+  if (!patternOk && best.contrast < TG.UNPATTERNED_MIN_CONTRAST) return fail;
 
   // Beat error: offset between the tick and tock patterns. Compare the log-
   // compressed patterns so all three escapement sounds count, not only the
@@ -1130,6 +1312,36 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     const a = xc[xb - 1], c2 = xc[xb + 1], den = a - 2 * xc[xb] + c2;
     return xb - maxL - 1 + (den < 0 ? 0.5 * (a - c2) / den : 0);
   };
+  // Onset of the first sound (unlock) in a side's pattern, in fractional bins
+  // from `center`: the first bump that clears `T` within `r` bins of `near`
+  // (where the combined tick+tock pattern puts the unlock — searching further
+  // back can catch an unrelated sound), timed at half the bump's own height
+  // so a louder unlock on one side doesn't read as earlier.
+  const onsetOf = (zz, center, near, r, T) => {
+    const g = (j) => zz[(((center + j) % nb) + nb) % nb];
+    const lo = Math.max(-pre + 1, near - r), hi = Math.min(post - 1, near + r);
+    for (let j = lo; j <= hi; j++) {
+      if (g(j) < T || g(j + 1) < T) continue;
+      let k = j;
+      while (k + 1 <= hi + r && g(k + 1) >= g(k)) k++;   // top of the unlock bump
+      const h = 0.5 * g(k);
+      let s = k;
+      while (s > lo && g(s - 1) >= h) s--;               // walk back to half height
+      const a = g(s - 1), b = g(s);
+      return s - 1 + (b > a ? (h - a) / (b - a) : 1);
+    }
+    return null;
+  };
+  // Beat error from the unlocks, in bins (sign: tock late), or null
+  const unlockBeOf = (zz, near, r) => {
+    const lag = lagOf(zz);
+    if (lag === null) return null;
+    let mm = 0;
+    for (let b = 1; b < nb; b++) if (zz[b] > zz[mm]) mm = b;
+    const lr = Math.round(lag);
+    const k = onsetOf(zz, mm, near, r, 5), t = onsetOf(zz, mm + half + lr, near, r, 5);
+    return k === null || t === null ? null : lr + t - k;
+  };
   let beatError = null, tockLag = 0, beatErrorShaky = true;
   if (patternOk) {
     const lag = lagOf(z);
@@ -1149,7 +1361,7 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
 
   // Amplitude: the time from the first sound (unlocking) to the last
   // (drop/lock) is the time the balance takes to sweep the lift angle.
-  let amplitude = null;
+  let amplitude = null, unlockAt = null, unlockR = 0;
   if (beatError !== null && liftAngle > 0) {
     const lr = Math.round(tockLag);
     let t2max = 0;
@@ -1170,7 +1382,32 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     // Only trust it when the faint first sound would clear the noise
     if (jf >= 0 && linMax >= 250) {
       const amp = liftAngle / (2 * Math.sin(Math.PI * (jo - jf) * wb / P));
-      if (amp >= 120 && amp <= 360) amplitude = amp;
+      if (amp >= 120 && amp <= 360) {
+        amplitude = amp;
+        unlockAt = jf - pre;                                   // from the tick's loudest sound
+        unlockR = Math.max(4, Math.round(0.25 * (jo - jf)));  // ±25% of unlock-to-drop
+      }
+    }
+  }
+
+  // When the unlock is clear enough for amplitude, time beat error from it,
+  // as tg and bench timegraphers do. The blend of all three sounds above can
+  // differ by several tenths of a millisecond when tick and tock sound
+  // different (0.42 ms against tg's 0.05 on one reference recording).
+  // On a phone the unlock can be just loud enough for amplitude yet too faint
+  // to time each side reliably, so the unlock figure is used only when both
+  // halves of the recording agree on it and it is within 1 ms of the blend.
+  if (unlockAt !== null && inl.length >= 6) {
+    const ub = unlockBeOf(z, unlockAt, unlockR);
+    const mid = inl.length >> 1;
+    const ua = unlockBeOf(zOf(inl.slice(0, mid)), unlockAt, unlockR);
+    const uc = unlockBeOf(zOf(inl.slice(mid)), unlockAt, unlockR);
+    if (ub !== null && ua !== null && uc !== null) {
+      const ms = Math.abs(ub) * wb * 1000;
+      if (Math.abs(Math.abs(ua) - Math.abs(uc)) * wb * 1000 <= 0.25 && Math.abs(ms - beatError) <= 1) {
+        beatError = ms;
+        beatErrorShaky = false;
+      }
     }
   }
 
@@ -1231,6 +1468,99 @@ function suggestBph(samples, sr, currentBph) {
   return hits.length === 1 ? hits[0] : null;
 }
 
+// Auto-detect: fold at every standard rate and keep the sharpest. The rates
+// are simple ratios of one another (5:6:7:8:10), so a wrong one still lines
+// the beats up, but spread over 3–7 small clusters instead of the true rate's
+// tick and tock; with a faint signal that can even slip past the tick/tock
+// check. Sharpness (contrast) tells them apart: the true rate concentrates
+// all the energy in two clusters. The exception is half the true rate
+// (e.g. 36,000 for an 18,000 watch), which stacks tick on tock into one even
+// sharper cluster, so rates that pass the tick/tock check come first.
+const AUTO_BPH_ORDER = [28800, 21600, 25200, 36000, 18000];
+function detectBph(samples, sr, liftAngle, opts = {}) {
+  let best = null, last = null, weights = opts.weights || null, learned = false;
+  const better = (r, b) => !b || (r.patternOk !== b.patternOk ? r.patternOk : r.contrast > b.contrast);
+  for (const bph of AUTO_BPH_ORDER) {
+    // Once one rate has found which bands carry the ticks, the other rates
+    // only try those bands (the full band search is most of the cost)
+    const r = analyzeBeats(samples, sr, 3600 / bph, liftAngle, learned ? { weights, weightsOnly: true } : { weights });
+    last = r;
+    if (r && r.ok) {
+      if (!learned) { weights = r.weights; learned = true; }
+      if (better(r, best && best.result)) best = { bph, result: r };
+    }
+  }
+  return best || { bph: null, result: last };
+}
+
+// One analysis pass as the UI needs it. req: { bph (null = Auto), lift,
+// weights, lockedBph (Auto: a rate found earlier to keep using), wantHint
+// (fixed rate: name the rate that fits if this one doesn't) }.
+function tgAnalyzeCapture(samples, sr, req) {
+  const opts = { weights: req.weights };
+  if (req.bph) {
+    const result = analyzeBeats(samples, sr, 3600 / req.bph, req.lift, opts);
+    const hinted = !!(req.wantHint && result && result.ok && !result.patternOk);
+    return { bph: req.bph, result, hinted, suggestion: hinted ? suggestBph(samples, sr, req.bph) : null };
+  }
+  if (req.lockedBph) {
+    return { bph: req.lockedBph, result: analyzeBeats(samples, sr, 3600 / req.lockedBph, req.lift, opts) };
+  }
+  const d = detectBph(samples, sr, req.lift, opts);
+  return { bph: d.bph, result: d.result };
+}
+
+// --- Background analysis ---
+// An analysis takes a few hundred milliseconds (more on a phone), which
+// would freeze the live waveform every few seconds. It runs in a worker
+// built from the functions above, so there is one copy of the code; if a
+// browser won't start the worker (some do for pages opened from a file),
+// it runs on the page instead.
+let tgWorker = null;           // Worker, or false once it has failed
+const tgJobs = new Map();
+let tgJobSeq = 0;
+function tgStartWorker() {
+  const src = [
+    'const TG = ' + JSON.stringify(TG) + ';',
+    'const AUTO_BPH_ORDER = ' + JSON.stringify(AUTO_BPH_ORDER) + ';',
+    'const tgBandCache = new WeakMap();',
+    ...[tgBiquadCoefs, tgBandEnvelopes, tgMedian, tgFoldSums, tgFold, tgSharpness,
+        analyzeBeats, suggestBph, detectBph, tgAnalyzeCapture].map(f => f.toString()),
+    'onmessage = (e) => { const { id, samples, sr, req } = e.data; let msg;',
+    '  try { msg = { id, value: tgAnalyzeCapture(samples, sr, req) }; }',
+    '  catch (err) { msg = { id, error: String((err && err.message) || err) }; }',
+    '  postMessage(msg); };'
+  ].join('\n');
+  try {
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    tgWorker = new Worker(url);
+    URL.revokeObjectURL(url);
+  } catch (e) { tgWorker = false; return; }
+  tgWorker.onmessage = (e) => {
+    const job = tgJobs.get(e.data.id);
+    if (!job) return;
+    tgJobs.delete(e.data.id);
+    if (e.data.error) job.reject(new Error(e.data.error)); else job.resolve(e.data.value);
+  };
+  tgWorker.onerror = (e) => {
+    // Couldn't load or crashed: finish anything waiting on the page instead
+    e.preventDefault();
+    tgWorker.terminate();
+    tgWorker = false;
+    for (const job of tgJobs.values()) job.resolve(tgAnalyzeCapture(job.samples, job.sr, job.req));
+    tgJobs.clear();
+  };
+}
+function tgRun(samples, sr, req) {
+  if (tgWorker === null) tgStartWorker();
+  if (!tgWorker) return new Promise(res => setTimeout(() => res(tgAnalyzeCapture(samples, sr, req)), 0));
+  return new Promise((resolve, reject) => {
+    const id = ++tgJobSeq;
+    tgJobs.set(id, { resolve, reject, samples, sr, req });
+    tgWorker.postMessage({ id, samples, sr, req });
+  });
+}
+
 // --- Screen wake lock ---
 async function requestWakeLock() {
   try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {}
@@ -1283,6 +1613,8 @@ async function startMic() {
     liveTrace = null;
     liveBphHint = null;
     liveWeights = null;
+    liveAutoBph = null; liveAutoMiss = 0;
+    liveSession++;
     wavePeak = 0;
     scriptNode.onaudioprocess = function(e) {
       // A queued callback can fire after stopMic() nulls audioCtx — bail out
@@ -1350,10 +1682,9 @@ function stopMic(skipAnalysis) {
   if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; }
   timeDomainBuf = null;
   releaseWakeLock();
-  if (!skipAnalysis) { // Reset discards everything — skip the final heavy pass
-    updateLiveResults();
-    drawTrace();
-  }
+  // A final pass over everything captured, once any pass still running is
+  // done (Reset discards everything, so it skips this)
+  if (!skipAnalysis) (liveJob || Promise.resolve()).then(() => updateLiveResults());
 }
 
 // --- Shared result formatting ---
@@ -1368,50 +1699,82 @@ function rateClass(rate) {
   const a = Math.abs(rate);
   return a < 5 ? 'good' : a < 15 ? 'warn' : 'bad';
 }
-function bphMismatchText(bph, suggestion) {
+function bphText(bph, auto) {
+  return `${bph.toLocaleString()} BPH` + (auto ? ' (auto)' : '');
+}
+function bphMismatchText(bph, suggestion, auto) {
+  if (auto) return `Couldn't confirm the beat rate (best guess ${bph.toLocaleString()} BPH). The rate is still valid; if you know the beat rate, pick it for beat error and amplitude.`;
   return `Beat pattern doesn't match ${bph.toLocaleString()} BPH` +
     (suggestion ? ` — looks like ${suggestion.toLocaleString()} BPH` : '') +
     '. The rate is still valid; beat error and amplitude need the right beat rate.';
 }
 
 // --- Live mic results ---
+// Analyses the most recent LIVE_WINDOW_SEC of audio in the background, one
+// pass at a time; a pass still running when the next is due just delays it.
+// Start and Reset bump liveSession so a late reply can't touch the new state.
+let liveJob = null, liveSession = 0;
 function updateLiveResults() {
   $('timingCard').style.display = '';
   $('resultsCard').style.display = '';
-
-  const bph = parseInt(bphSelect.value);
-  let result = null, merged = null;
-  if (recordedSampleRate > 0 && recordedLen >= recordedSampleRate * LIVE_MIN_SEC) {
-    // Most recent LIVE_WINDOW_SEC of audio as one contiguous buffer
-    const useLen = Math.min(recordedLen, recordedSampleRate * LIVE_WINDOW_SEC);
-    merged = new Float32Array(useLen);
-    let written = 0;
-    let skipFromHead = recordedLen - useLen;
-    for (const c of recordedAudio) {
-      if (skipFromHead >= c.length) { skipFromHead -= c.length; continue; }
-      const src = skipFromHead > 0 ? c.subarray(skipFromHead) : c;
-      skipFromHead = 0;
-      merged.set(src, written);
-      written += src.length;
-    }
-    result = analyzeBeats(merged, recordedSampleRate, getExpectedInterval(), getLiftAngle(), { weights: liveWeights });
-    liveWeights = result && result.ok ? result.weights : null;
+  if (!(recordedSampleRate > 0 && recordedLen >= recordedSampleRate * LIVE_MIN_SEC)) {
+    showLiveResult(null);
+    return liveJob || Promise.resolve();
   }
+  if (liveJob) return liveJob;
+
+  const useLen = Math.min(recordedLen, recordedSampleRate * LIVE_WINDOW_SEC);
+  const merged = new Float32Array(useLen);
+  let written = 0, skipFromHead = recordedLen - useLen;
+  for (const c of recordedAudio) {
+    if (skipFromHead >= c.length) { skipFromHead -= c.length; continue; }
+    const src = skipFromHead > 0 ? c.subarray(skipFromHead) : c;
+    skipFromHead = 0;
+    merged.set(src, written);
+    written += src.length;
+  }
+  const fixed = selectedBph(), auto = fixed === null, lift = getLiftAngle();
+  const req = {
+    bph: fixed, lift, weights: liveWeights,
+    // Detection is costly, so Auto keeps the rate it found while it works
+    lockedBph: auto ? liveAutoBph : null,
+    // The cross-check against other rates is costly too: once per rate
+    wantHint: !auto && (!liveBphHint || liveBphHint.bph !== fixed)
+  };
+  const session = liveSession, sr = recordedSampleRate;
+  liveJob = tgRun(merged, sr, req).then(out => {
+    liveJob = null;
+    if (session !== liveSession) return;
+    const result = out.result, good = !!(result && result.ok);
+    if (auto) {
+      if (!req.lockedBph) { if (good && result.patternOk) liveAutoBph = out.bph; }
+      else if (good && result.patternOk) liveAutoMiss = 0;
+      else if (++liveAutoMiss >= 2) { liveAutoBph = null; liveAutoMiss = 0; }
+    }
+    liveWeights = good ? result.weights : null;
+    if (out.hinted) liveBphHint = { bph: fixed, suggestion: out.suggestion };
+    const suggestion = !auto && liveBphHint && liveBphHint.bph === fixed ? liveBphHint.suggestion : null;
+    showLiveResult(result, out.bph, auto, suggestion, lift);
+    drawTrace();
+  }, err => {
+    liveJob = null;
+    console.error('Analysis error:', err);
+  });
+  return liveJob;
+}
+
+function showLiveResult(result, bph, auto, suggestion, lift) {
+  if (auto === undefined) auto = selectedBph() === null;
+  updateAutoInfo(auto && result && result.ok ? bph : null);
 
   const copyBtn = $('copyLiveBtn');
   if (!result || !result.ok) {
     liveTrace = null;
-    $('rateVal').textContent = '--';
-    $('rateVal').className = 'result-value';
-    $('beatErrVal').textContent = '--';
-    $('beatErrVal').className = 'result-value';
-    $('ampVal').textContent = '--';
-    $('tickCountVal').textContent = '--';
-    $('avgIntVal').textContent = '--';
-    copyBtn.style.display = 'none';
-    copyBtn._liveResult = null;
+    clearLiveValues();
     if (result) {
-      $('statusText').textContent = 'No clear tick signal — check the beat rate setting and hold the caseback against the mic.';
+      $('statusText').textContent = auto
+        ? 'No clear tick signal yet — hold the caseback firmly against the mic.'
+        : 'No clear tick signal — check the beat rate setting and hold the caseback against the mic.';
       $('statusText').className = 'status';
     } else if (isRecording && recordedLen === 0 && performance.now() - recordStart > 2500) {
       if (audioCtx) audioCtx.resume().catch(() => {});
@@ -1429,10 +1792,11 @@ function updateLiveResults() {
   }
 
   const { rate, rateErr, beatError, beatErrorShaky, amplitude, avgInterval, beats, duration, patternOk } = result;
-  liveTrace = { points: result.trace, interval: getExpectedInterval() };
+  liveTrace = { points: result.trace, interval: 3600 / bph };
 
   $('rateVal').textContent = fmtRate(rate);
   $('rateVal').className = 'result-value ' + rateClass(rate) + (rateErr > 2 ? ' low-conf' : '');
+  $('rateUnit').textContent = `seconds / day · ±${rateErr.toFixed(1)}`;
   if (beatError === null) {
     $('beatErrVal').textContent = '--';
     $('beatErrVal').className = 'result-value';
@@ -1441,18 +1805,10 @@ function updateLiveResults() {
     $('beatErrVal').className = 'result-value ' + (beatError < 0.5 ? 'good' : beatError < 1.0 ? 'warn' : 'bad') + (beatErrorShaky ? ' low-conf' : '');
   }
   $('ampVal').textContent = amplitude === null ? '--' : Math.round(amplitude);
-  $('tickCountVal').textContent = beats;
-  $('avgIntVal').textContent = (avgInterval * 1000).toFixed(3);
 
-  let statusMsg = `${beats} beats over ${duration.toFixed(1)}s — rate ±${rateErr.toFixed(1)} s/d`;
-  let suggestion = null;
+  let statusMsg = `${beats} beats over ${duration.toFixed(1)}s`;
   if (!patternOk) {
-    // The cross-check against other beat rates is costly — once per session
-    if (!liveBphHint || liveBphHint.bph !== bph) {
-      liveBphHint = { bph, suggestion: suggestBph(merged, recordedSampleRate, bph) };
-    }
-    suggestion = liveBphHint.suggestion;
-    statusMsg += ' — ' + bphMismatchText(bph, suggestion);
+    statusMsg += ' — ' + bphMismatchText(bph, suggestion, auto);
   } else if (result.quality < 0.7) {
     statusMsg += ' — signal keeps dropping out, hold the watch still against the mic';
   } else if (amplitude === null && beatError !== null && beatErrorShaky) {
@@ -1469,23 +1825,44 @@ function updateLiveResults() {
   copyBtn._liveResult = {
     rate: fmtRate(rate), rateErr: rateErr.toFixed(1),
     beatError: fmtBeatError(result),
-    amplitude: amplitude === null ? 'N/A' : Math.round(amplitude) + '° (lift angle ' + getLiftAngle() + '°)',
+    amplitude: amplitude === null ? 'N/A' : Math.round(amplitude) + '° (lift angle ' + lift + '°)',
     avgInterval: (avgInterval * 1000).toFixed(3),
-    beats, duration: duration.toFixed(1), bph,
-    note: patternOk ? '' : bphMismatchText(bph, suggestion)
+    beats, duration: duration.toFixed(1), bph, auto,
+    context: contextText(resultContext()),
+    note: patternOk ? '' : bphMismatchText(bph, suggestion, auto)
   };
+}
+
+function clearLiveValues() {
+  for (const id of ['rateVal', 'beatErrVal', 'ampVal']) {
+    $(id).textContent = '--';
+    $(id).className = 'result-value';
+  }
+  $('rateUnit').textContent = 'seconds / day';
+  const cb = $('copyLiveBtn');
+  cb.style.display = 'none';
+  cb._liveResult = null;
+}
+
+// Under the beat-rate menu: what Auto found
+function updateAutoInfo(bph) {
+  const el = $('bphAutoInfo');
+  if (selectedBph() !== null || !bph) { el.style.display = 'none'; return; }
+  el.textContent = `Detected ${bph.toLocaleString()} bph (${bph / 7200} Hz).`;
+  el.style.display = '';
 }
 
 // --- File upload (supports multiple) ---
 async function processFiles(files) {
-  const bph = parseInt(bphSelect.value);
-  const expectedInterval = 3600 / bph;
+  const chosenBph = selectedBph(), auto = chosenBph === null;
   const liftAngle = getLiftAngle();
+  const ctx = resultContext();
 
   for (const file of files) {
     $('tipText').style.color = '';
     $('tipText').textContent = `Processing "${file.name}"...`;
     const safeName = file.name.replace(/[<>&"']/g, '').replace(/\.[^.]+$/, '') || 'audio';
+    let bph = chosenBph || AUTO_BPH_ORDER[0];
 
     try {
       const arrayBuf = await file.arrayBuffer();
@@ -1495,15 +1872,14 @@ async function processFiles(files) {
       const audioBuf = await decodeCtx.decodeAudioData(arrayBuf);
       decodeCtx.close().catch(()=>{});
 
-      const samples = audioBuf.getChannelData(0);
-      const sr = audioBuf.sampleRate;
-      const result = analyzeBeats(samples, sr, expectedInterval, liftAngle);
-      const suggestion = result && result.ok && !result.patternOk ? suggestBph(samples, sr, bph) : null;
-
-      resultsLog.push({ name: safeName, bph, liftAngle, duration: audioBuf.duration, result, suggestion });
+      const out = await tgRun(audioBuf.getChannelData(0), audioBuf.sampleRate,
+        { bph: chosenBph, lift: liftAngle, weights: null, lockedBph: null, wantHint: true });
+      if (out.bph) bph = out.bph;
+      resultsLog.push({ name: safeName, bph, auto, liftAngle, ...ctx, duration: audioBuf.duration,
+                        result: out.result, suggestion: out.suggestion || null });
     } catch (err) {
       console.error('File error:', err);
-      resultsLog.push({ name: safeName, bph, liftAngle, duration: 0, result: null, error: err.message });
+      resultsLog.push({ name: safeName, bph, auto, liftAngle, ...ctx, duration: 0, result: null, error: err.message });
     }
   }
 
@@ -1518,7 +1894,7 @@ async function processFiles(files) {
 
 function noResultText(entry) {
   return entry.result
-    ? `No clear tick signal in ${entry.duration.toFixed(1)}s — check the beat rate setting and hold the caseback against the mic`
+    ? `No clear tick signal in ${entry.duration.toFixed(1)}s — ` + (entry.auto ? 'hold the caseback firmly against the mic' : 'check the beat rate setting and hold the caseback against the mic')
     : `Recording too short or silent (${entry.duration.toFixed(1)}s) — need at least ${TG.MIN_DURATION} seconds`;
 }
 
@@ -1549,7 +1925,8 @@ function renderLog() {
     } else {
       const r = entry.result;
       const notes = [];
-      if (!r.patternOk) notes.push(bphMismatchText(entry.bph, entry.suggestion));
+      if (!r.patternOk) notes.push(bphMismatchText(entry.bph, entry.suggestion, entry.auto));
+      const ctxLine = contextText(entry);
       if (r.quality < 0.7) notes.push(`Only ${(r.quality * 100).toFixed(0)}% of the recording had a usable tick signal`);
 
       div.innerHTML = `
@@ -1558,7 +1935,8 @@ function renderLog() {
           <span class="result-entry-rate ${rateClass(r.rate)}">${fmtRate(r.rate)} s/d</span>
         </div>
         <div class="result-entry-details">
-          &plusmn;${r.rateErr.toFixed(1)} s/d &middot; ${entry.bph.toLocaleString()} BPH &middot; ${r.beats} beats &middot; ${r.duration.toFixed(1)}s<br>
+          ${ctxLine ? esc(ctxLine) + '<br>' : ''}
+          &plusmn;${r.rateErr.toFixed(1)} s/d &middot; ${bphText(entry.bph, entry.auto)} &middot; ${r.beats} beats &middot; ${r.duration.toFixed(1)}s<br>
           Beat error: ${fmtBeatError(r)} &middot;
           Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '&deg; (lift ' + entry.liftAngle + '&deg;)'} &middot;
           Avg: ${(r.avgInterval * 1000).toFixed(3)}ms
@@ -1601,8 +1979,9 @@ function copyResults() {
       lines.push(`${entry.name}: ${noResultText(entry)}`);
     } else {
       const r = entry.result;
-      lines.push(`${entry.name}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${fmtBeatError(r)} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${entry.bph.toLocaleString()} BPH | ${r.beats} beats`);
-      if (!r.patternOk) lines.push('  (' + bphMismatchText(entry.bph, entry.suggestion) + ')');
+      const ctxLine = contextText(entry);
+      lines.push(`${entry.name}${ctxLine ? ' (' + ctxLine + ')' : ''}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${fmtBeatError(r)} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${bphText(entry.bph, entry.auto)} | ${r.beats} beats`);
+      if (!r.patternOk) lines.push('  (' + bphMismatchText(entry.bph, entry.suggestion, entry.auto) + ')');
     }
   }
   copyText(lines.join('\n'), $('copyBtn'));
@@ -1649,11 +2028,18 @@ function drawTrace() {
     dotCtx.fill();
   }
 
-  dotCtx.fillStyle = '#4a5a7a';
-  dotCtx.font = `${10 * devicePixelRatio}px sans-serif`;
+  // Scale labels on a backing so dots passing underneath don't garble them
+  const dpr = devicePixelRatio, inset = 3 * dpr;
+  dotCtx.font = `${10 * dpr}px sans-serif`;
   dotCtx.textAlign = 'left';
-  dotCtx.fillText(`gaining ${maxDev.toFixed(2)}ms`, 4 * devicePixelRatio, 12 * devicePixelRatio);
-  dotCtx.fillText(`losing ${maxDev.toFixed(2)}ms`, 4 * devicePixelRatio, h - 5 * devicePixelRatio);
+  dotCtx.textBaseline = 'middle';
+  for (const [text, y] of [[`early +${maxDev.toFixed(2)} ms`, 10 * dpr], [`late −${maxDev.toFixed(2)} ms`, h - 10 * dpr]]) {
+    const tw = dotCtx.measureText(text).width;
+    dotCtx.fillStyle = 'rgba(13, 18, 32, 0.85)';
+    dotCtx.fillRect(2 * dpr, y - 7 * dpr, tw + 2 * inset, 14 * dpr);
+    dotCtx.fillStyle = '#6b7a99';
+    dotCtx.fillText(text, 2 * dpr + inset, y);
+  }
 }
 
 // --- Events ---
@@ -1683,11 +2069,13 @@ function reanalyzeCapture() {
   if (isRecording || !recordedLen) return;
   liveBphHint = null;
   liveWeights = null;
-  updateLiveResults();
-  drawTrace();
+  liveAutoBph = null; liveAutoMiss = 0;
+  liveSession++; // drop a pass still running with the old settings
+  (liveJob || Promise.resolve()).then(() => updateLiveResults());
 }
 bphSelect.addEventListener('change', reanalyzeCapture);
 liftSlider.addEventListener('change', reanalyzeCapture);
+watchSelect.addEventListener('change', reanalyzeCapture);
 
 $('copyBtn').addEventListener('click', function(e) {
   e.preventDefault();
@@ -1706,8 +2094,9 @@ $('copyLiveBtn').addEventListener('click', function(e) {
     `Amplitude: ${r.amplitude}`,
     `Avg interval: ${r.avgInterval}ms`,
     `${r.beats} beats over ${r.duration}s`,
-    `${r.bph.toLocaleString()} BPH`
+    bphText(r.bph, r.auto)
   ];
+  if (r.context) lines.splice(1, 0, r.context);
   if (r.note) lines.push(r.note);
   copyText(lines.join('\n'), this);
 });
@@ -1727,20 +2116,14 @@ function resetMic() {
   liveTrace = null;
   liveBphHint = null;
   liveWeights = null;
-  $('rateVal').textContent = '--';
-  $('rateVal').className = 'result-value';
-  $('beatErrVal').textContent = '--';
-  $('beatErrVal').className = 'result-value';
-  $('ampVal').textContent = '--';
-  $('tickCountVal').textContent = '--';
-  $('avgIntVal').textContent = '--';
+  liveAutoBph = null; liveAutoMiss = 0;
+  liveSession++;
+  clearLiveValues();
   $('statusText').textContent = '';
   $('timingCard').style.display = 'none';
   $('resultsCard').style.display = 'none';
-  const cb = $('copyLiveBtn');
-  cb.style.display = 'none';
-  cb._liveResult = null;
   levelBar.style.width = '0%';
+  updateAutoInfo(null);
   $('tipText').innerHTML = defaultTip;
 
   sizeCanvas(waveCanvas);
@@ -1759,6 +2142,45 @@ document.addEventListener('touchstart', function iosUnlock() {
     ctx.resume().then(() => ctx.close()).catch(()=>{});
   }
 }, { once: true });
+
+// --- Visit counter ---
+// One anonymous page-view count per load, so the author can see how many
+// people open the app and which sites sent them (GitHub Pages measures
+// nothing). Same approach as the author's Portfolio Tracker:
+//   - No script and no cookie: a single image request, the "pixel"
+//     GoatCounter documents.
+//   - Nothing about the watch or its audio: the page is always reported as
+//     "/Timegrapher/", and the referrer is cut to the referring site's origin.
+//   - Only the official deployment counts, so localhost, file:// and forks
+//     report nothing to someone else's dashboard.
+//   - Visitors who ask not to be tracked (Global Privacy Control or Do Not
+//     Track) aren't counted, and neither are automated browsers.
+// GoatCounter never writes IP addresses or user agents to disk.
+const VISIT_COUNTER_HOST = 'gdy.github.io';
+const GOATCOUNTER_CODE = 'gdy';   // site code from goatcounter.com; empty disables counting
+function countVisit(host = location.hostname) {
+  try {
+    if (!GOATCOUNTER_CODE || host !== VISIT_COUNTER_HOST) return null;
+    if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return null;
+    if (navigator.webdriver) return null;
+    // GoatCounter's own opt-out convention, so the author's visits don't count:
+    // localStorage.setItem('skipgc', 't') in this browser.
+    try { if (localStorage.getItem('skipgc') === 't') return null; } catch (_) {}
+    let ref = '';
+    try {
+      const r = new URL(document.referrer);
+      if (r.hostname !== host && (r.protocol === 'https:' || r.protocol === 'http:')) ref = r.origin;
+    } catch (_) { /* no referrer, or not a URL */ }
+    const params = new URLSearchParams({ p: '/Timegrapher/', t: 'Watch Timegrapher', r: ref,
+                                         rnd: Math.random().toString(36).slice(2) });
+    const url = 'https://' + GOATCOUNTER_CODE + '.goatcounter.com/count?' + params;
+    new Image().src = url;   // fire and forget; a blocked or failed count changes nothing
+    return url;
+  } catch (_) {
+    return null;
+  }
+}
+countVisit();
 </script>
 </body>
 </html>
