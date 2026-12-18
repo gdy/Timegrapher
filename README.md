@@ -9,7 +9,7 @@ A single-file web app that measures mechanical watch accuracy using your phone's
 ### Live microphone
 1. Open in Safari (iOS) or any desktop browser
 2. Pick your watch from the list to fill in its beat rate and lift angle, or leave the beat rate on **Auto-detect** and set the lift angle yourself. Optionally note the position (dial up, crown down…)
-3. Place the watch caseback against your phone's microphone. On an iPhone that's the small hole on the bottom edge, beside the charging port
+3. Wind the watch fully. The easiest setup: wear it face up and stand the phone on its bottom edge so the microphone rests on the crystal (the app shows a diagram). On an iPhone the mic is the small hole on the bottom edge, beside the charging port. Pressing the caseback against the mic also works
 4. Tap **Measure 30 s**: it records for 30 seconds, stops by itself and adds the result to the Results Log, tagged with the watch and position, so you can measure each position in turn and compare. Or tap **Start Microphone** to keep listening until you stop it. Results appear after 5 seconds and keep refining over the most recent 30 seconds
 
 The level bar is in decibels and the waveform zooms itself to the signal (the `zoom ×N` label shows by how much), so a faint watch is still visible. If no audio reaches the app at all, it says so instead of waiting.
@@ -47,6 +47,7 @@ The level bar is in decibels and the waveform zooms itself to the signal (the `z
 
 ## Tips for accurate readings
 
+- Wind the watch fully first: a hand-wound watch until the crown stops, an automatic about 40 turns of the crown. The mainspring's force falls as it runs down, and amplitude and rate fall with it, so readings are only comparable from the same state of wind. Comparing fully wound with 24 hours later shows how much the watch changes over a day
 - Place the caseback flat against the microphone — direct contact gives the best signal
 - Keep the watch still: position changes shift the rate, and the reading averages over them
 - Longer recordings give a tighter rate; amplitude needs a reasonably strong signal and shows `--` when the faint first sound of each beat can't be picked out
