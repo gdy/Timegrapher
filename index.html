@@ -209,6 +209,8 @@
   .range-row { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
   .range-row input { flex: 1; margin-bottom: 0; }
   .range-val { color: #4a9eff; font-size: 12px; min-width: 28px; text-align: right; }
+  .flash { animation: flash 0.9s ease-out; }
+  @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px #4a9eff66; } 100% { box-shadow: 0 0 0 3px transparent; } }
 
   .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -235,6 +237,9 @@
   .btn-mic:hover { background: #253560; }
   .btn-mic:active { filter: brightness(0.85); }
   .btn-mic.recording { border-color: #e55; color: #e55; background: #3a1a1a; animation: pulse 1.5s infinite; }
+  .btn-quick { display: block; width: 100%; min-height: 44px; margin-bottom: 8px; font-size: 13px; }
+  .btn-quick.recording { border-color: #e55; color: #e55; background: #3a1a1a; }
+  button:disabled { opacity: 0.4; cursor: default; }
   .btn-file { border-color: #555; color: #aaa; }
   .btn-file:hover { background: #252540; color: #ddd; }
   .btn-copy { border-color: #2a6; color: #3c8; font-size: 11px; min-height: 32px; padding: 6px 12px; }
@@ -425,6 +430,7 @@
   <select id="bph">
     <option value="auto" selected>Auto-detect</option>
     <option value="18000">18,000 bph (2.5 Hz)</option>
+    <option value="19800">19,800 bph (2.75 Hz)</option>
     <option value="21600">21,600 bph (3 Hz)</option>
     <option value="25200">25,200 bph (3.5 Hz)</option>
     <option value="28800">28,800 bph (4 Hz)</option>
@@ -434,7 +440,7 @@
 
   <label for="liftAngle">Lift Angle</label>
   <div class="range-row">
-    <input type="range" id="liftAngle" min="30" max="70" value="52">
+    <input type="range" id="liftAngle" min="30" max="70" step="0.5" value="52">
     <span class="range-val" id="liftVal">52°</span>
   </div>
   <div class="threshold-info">Used for amplitude only. Most movements are 50–52°; look up your caliber.</div>
@@ -458,15 +464,16 @@
   <label>Signal Level</label>
   <div class="level-meter"><div class="level-meter-bar" id="levelBar"></div></div>
   <div class="viz"><canvas id="waveCanvas"></canvas></div>
+  <button class="btn-mic btn-quick" id="quickBtn">Measure 30 s</button>
   <div class="btn-row">
     <button class="btn-mic" id="micBtn">Start Microphone</button>
     <button class="btn-file" id="fileBtn">Upload Audio</button>
     <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.caf" multiple>
   </div>
   <p class="tip" id="tipText">
-    <strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Press the caseback against it, then tap Start.<br>
-    <strong>Desktop:</strong> use a contact/piezo mic — laptop mics can't pick up ticks.<br>
-    Record 15+ seconds in a quiet room. Select multiple files to compare watches.
+    <strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Press the caseback against it and keep still.<br>
+    <strong>Measure 30 s</strong> records, stops and adds the result to the log. <strong>Start Microphone</strong> keeps listening until you stop it.<br>
+    <strong>Desktop:</strong> use a contact/piezo mic — laptop mics can't pick up ticks. Use a quiet room.
   </p>
 </div>
 
@@ -577,6 +584,9 @@ let isRecording = false;
 const ANALYSER_SIZE = 4096;
 const LIVE_WINDOW_SEC = 30; // live results cover the most recent 30 s
 const LIVE_MIN_SEC = 5;
+// "Measure 30 s": long enough for a rate to about ±0.3 s/d on a phone, and
+// the same span the live results cover
+const QUICK_SEC = 30;
 
 let recordedAudio = []; // buffered mic chunks, trimmed to LIVE_WINDOW_SEC
 let recordedLen = 0;
@@ -589,12 +599,15 @@ let liveWeights = null; // band weights from the last good live analysis
 let liveAutoBph = null;  // beat rate Auto-detect settled on this session
 let liveAutoMiss = 0;    // consecutive updates where that rate stopped fitting
 let recordStart = 0;    // performance.now() when the mic started
+let quickRun = false;   // a timed "Measure 30 s" run is in progress
+let liveLast = null;    // the latest live result, for logging a timed run
 
 // Results log for file uploads
 const resultsLog = [];
 
 // --- Elements ---
 const micBtn = $('micBtn');
+const quickBtn = $('quickBtn');
 const fileBtn = $('fileBtn');
 const fileInput = $('fileInput');
 const bphSelect = $('bph');
@@ -618,11 +631,14 @@ updateLiftDisplay();
 // published, so each carries where it comes from; `lift: null` means no
 // figure was found, and amplitude then uses the usual 52° as an estimate.
 // Sources (checked Dec 2026): Sellita SW200-1 technical document (50°);
-// Seiko 6R35 specification sheet (53°); Citizen/Miyota 9015 manual (51°);
+// Seiko 6R35 specification sheet (53°); Citizen/Miyota 9015 manual (51°)
+// and Miyota 8215 data sheet (49°);
 // watchguy.co.uk lift-angle table (ETA 2824-2 50°, 2892-A2 52°, Valjoux 7750
-// 49°, Unitas 6497 44°); calibercorner.com and watchmaker forums for the
-// rest (Rolex 3135 52°, Rolex 3235 53–55°, Omega co-axial 38°, Omega 1861
-// 50°, Seiko 4R/NH/7S 53°, Tudor MT5402 49°).
+// 49°, Unitas 6497 44°, AP 2121 56°, Patek 324 SC 51° and 28-255 58°,
+// VC 1120 52°, Zenith 400 52°, Seiko 5626 56° and 4502A 56.5°);
+// calibercorner.com and watchmaker forums for the rest (Rolex 3135 52°,
+// Rolex 3235 53–55°, Omega co-axial 38°, Omega 1861 50°, Seiko 4R/NH/7S 53°,
+// Tudor MT5402 49°, Cartier 1847 MC 50°, Longines L888 51°).
 const WATCH_PRESETS = [
   ['Rolex', [
     { id: 'rolex-31xx', name: 'Rolex Submariner, GMT-Master II, Datejust, Explorer (older)', cal: 'cal. 3130 / 3135 / 3186', short: 'Rolex 31xx', bph: 28800, lift: 52 },
@@ -639,11 +655,39 @@ const WATCH_PRESETS = [
     { id: 'omega-1861', name: 'Omega Speedmaster Moonwatch (hand-wound)', cal: 'cal. 861 / 1861', short: 'Omega 1861', bph: 21600, lift: 50 },
     { id: 'omega-3861', name: 'Omega Speedmaster Moonwatch (2021 on)', cal: 'Co-Axial 3861', short: 'Omega 3861', bph: 21600, lift: null, coaxial: true }
   ]],
+  // The JLC 920 (1970s VC 222, AP Royal Oak 'Jumbo', Patek Nautilus 3700)
+  // is one movement, but the table gives each brand's version a different
+  // lift angle; each preset keeps its own brand's figure and says so.
+  ['Vacheron Constantin', [
+    { id: 'vc-222-1120', name: 'Vacheron Constantin 222 (1977) and other 1120-based', cal: 'cal. 1120 (JLC 920 base)', short: 'VC 1120', bph: 19800, lift: 52, liftNote: 'sources give 52–58° for this movement family' },
+    { id: 'vc-222-2455', name: 'Vacheron Constantin Historiques 222 (2022), Fiftysix', cal: 'cal. 2455/2', short: 'VC 2455', bph: 28800, lift: null },
+    { id: 'vc-5100', name: 'Vacheron Constantin Overseas (current)', cal: 'cal. 5100', short: 'VC 5100', bph: 28800, lift: null }
+  ]],
+  ['Audemars Piguet', [
+    { id: 'ap-2121', name: 'AP Royal Oak \u201CJumbo\u201D 5402 / 15202', cal: 'cal. 2121 (JLC 920 base)', short: 'AP 2121', bph: 19800, lift: 56, liftNote: 'sources give 52–58° for this movement family' },
+    { id: 'ap-3120', name: 'AP Royal Oak 15300 / 15400', cal: 'cal. 3120', short: 'AP 3120', bph: 21600, lift: null },
+    { id: 'ap-4302', name: 'AP Royal Oak 15500 / 15510 (2019 on)', cal: 'cal. 4302', short: 'AP 4302', bph: 28800, lift: null }
+  ]],
+  ['Patek Philippe', [
+    { id: 'pp-28-255', name: 'Patek Nautilus 3700 (original)', cal: 'cal. 28-255 C (JLC 920 base)', short: 'Patek 28-255', bph: 19800, lift: 58, liftNote: 'sources give 52–58° for this movement family' },
+    { id: 'pp-324', name: 'Patek Nautilus 5711, Aquanaut 5167, Calatrava', cal: 'cal. 324 S C', short: 'Patek 324', bph: 28800, lift: 51 },
+    { id: 'pp-26-330', name: 'Patek Nautilus / Aquanaut (2019 on)', cal: 'cal. 26-330 S C', short: 'Patek 26-330', bph: 28800, lift: null }
+  ]],
+  ['Other Swiss makers', [
+    { id: 'cartier-1847', name: 'Cartier Santos, Tank Must XL, Ronde Must, Clé', cal: 'cal. 1847 MC', short: 'Cartier 1847 MC', bph: 28800, lift: 50, liftNote: 'from a single source' },
+    { id: 'jlc-822', name: 'Jaeger-LeCoultre Reverso (hand-wound)', cal: 'cal. 822', short: 'JLC 822', bph: 21600, lift: null },
+    { id: 'zenith-400', name: 'Zenith El Primero chronographs', cal: 'El Primero 400', short: 'Zenith El Primero', bph: 36000, lift: 52 },
+    { id: 'breitling-b01', name: 'Breitling Navitimer, Chronomat, Top Time', cal: 'cal. B01', short: 'Breitling B01', bph: 28800, lift: null },
+    { id: 'iwc-82000', name: 'IWC Pilot\u2019s, Portugieser, Ingenieur', cal: 'cal. 82000 family', short: 'IWC 82000', bph: 28800, lift: null },
+    { id: 'longines-l888', name: 'Longines HydroConquest, Spirit, Master', cal: 'cal. L888', short: 'Longines L888', bph: 25200, lift: 51, liftNote: 'unconfirmed' }
+  ]],
   ['Seiko & Grand Seiko', [
     { id: 'seiko-4r', name: 'Seiko 5 Sports, SKX, Prospex, Presage, mod builds', cal: '4R35 / 4R36 / NH35 / NH36 / 7S26', short: 'Seiko 4R/NH', bph: 21600, lift: 53 },
     { id: 'seiko-6r', name: 'Seiko Alpinist, Presage, Prospex', cal: '6R15 / 6R35', short: 'Seiko 6R', bph: 21600, lift: 53 },
     { id: 'gs-9s6', name: 'Grand Seiko', cal: '9S65 / 9S68', short: 'Grand Seiko 9S6x', bph: 28800, lift: null },
-    { id: 'gs-9s8', name: 'Grand Seiko Hi-Beat', cal: '9S85 / 9S86', short: 'Grand Seiko 9S8x', bph: 36000, lift: null }
+    { id: 'gs-9s8', name: 'Grand Seiko Hi-Beat', cal: '9S85 / 9S86', short: 'Grand Seiko 9S8x', bph: 36000, lift: null },
+    { id: 'ks-56', name: 'King Seiko 56KS (vintage)', cal: 'cal. 5625 / 5626', short: 'King Seiko 56KS', bph: 28800, lift: 56 },
+    { id: 'ks-45', name: 'King Seiko 45KS Hi-Beat (vintage)', cal: 'cal. 4502', short: 'King Seiko 45KS', bph: 36000, lift: 56.5 }
   ]],
   ['Swiss & Japanese movements', [
     { id: 'eta-2824', name: 'Many Tissot, Hamilton, Oris, TAG Heuer, Longines', cal: 'ETA 2824-2 / Sellita SW200-1', short: 'ETA 2824 / SW200', bph: 28800, lift: 50 },
@@ -652,7 +696,7 @@ const WATCH_PRESETS = [
     { id: 'pm-80', name: 'Tissot, Hamilton, Certina, Mido', cal: 'Powermatic 80 / H-10 / Caliber 80', short: 'Powermatic 80', bph: 21600, lift: null },
     { id: 'eta-6497', name: 'Pocket-watch-size hand-wound', cal: 'ETA / Unitas 6497', short: 'Unitas 6497', bph: 18000, lift: 44 },
     { id: 'miyota-9015', name: 'Microbrands', cal: 'Miyota 9015', short: 'Miyota 9015', bph: 28800, lift: 51 },
-    { id: 'miyota-8215', name: 'Budget automatics', cal: 'Miyota 8215', short: 'Miyota 8215', bph: 21600, lift: null }
+    { id: 'miyota-8215', name: 'Budget automatics', cal: 'Miyota 8215', short: 'Miyota 8215', bph: 21600, lift: 49 }
   ]]
 ];
 const PRESET_BY_ID = {};
@@ -688,6 +732,12 @@ function applyPreset() {
     bphSelect.value = String(p.bph);
     liftSlider.value = p.lift === null ? 52 : p.lift;
     updateLiftDisplay();
+    // Show that the preset filled these in, even when a value didn't change
+    for (const el of [liftValEl, bphSelect]) {
+      el.classList.remove('flash');
+      void el.offsetWidth; // restart the animation
+      el.classList.add('flash');
+    }
   }
   updateWatchNote();
 }
@@ -715,7 +765,7 @@ function loadSettings() {
   if (!s || typeof s !== 'object') return;
   const has = (sel, v) => [...sel.options].some(o => o.value === v);
   if (has(bphSelect, s.bph)) bphSelect.value = s.bph;
-  const lift = parseInt(s.lift);
+  const lift = parseFloat(s.lift);
   if (lift >= 30 && lift <= 70) liftSlider.value = lift;
   if (has(posSelect, s.pos)) posSelect.value = s.pos;
   if (has(watchSelect, s.watch)) watchSelect.value = s.watch;
@@ -824,6 +874,12 @@ function processAndDraw() {
   const db = 20 * Math.log10(Math.max(maxLevel, 1e-6));
   levelBar.style.width = Math.max(0, Math.min(100, (db + 60) * 2)) + '%';
 
+  if (quickRun) {
+    const got = recordedLen / Math.max(1, recordedSampleRate);
+    if (got >= QUICK_SEC) { finishQuick(); return; }
+    quickBtn.textContent = `Measuring… ${Math.ceil(QUICK_SEC - got)} s — tap to stop`;
+  }
+
   const now = performance.now();
   if (now - lastResultsUpdate > 3000) { // analyze every 3s
     lastResultsUpdate = now;
@@ -849,7 +905,7 @@ const TG = {
   UNPATTERNED_MIN_CONTRAST: 6, // ...when the fold shows no tick/tock pattern
   MIN_CORR: 0.2,            // segment-vs-reference profile correlation
   MIN_DURATION: 4,          // seconds
-  BPH_OPTIONS: [18000, 21600, 25200, 28800, 36000],
+  BPH_OPTIONS: [18000, 19800, 21600, 25200, 28800, 36000],
   // Where a tick's energy lands depends on the watch, the case and the
   // phone's mic, so the envelope is built per band and the bands that
   // carry ticks are found from the recording itself.
@@ -1469,14 +1525,14 @@ function suggestBph(samples, sr, currentBph) {
 }
 
 // Auto-detect: fold at every standard rate and keep the sharpest. The rates
-// are simple ratios of one another (5:6:7:8:10), so a wrong one still lines
-// the beats up, but spread over 3–7 small clusters instead of the true rate's
+// are simple ratios of one another (10:11:12:14:16:20), so a wrong one still
+// lines the beats up, but spread over several small clusters instead of the true rate's
 // tick and tock; with a faint signal that can even slip past the tick/tock
 // check. Sharpness (contrast) tells them apart: the true rate concentrates
 // all the energy in two clusters. The exception is half the true rate
 // (e.g. 36,000 for an 18,000 watch), which stacks tick on tock into one even
 // sharper cluster, so rates that pass the tick/tock check come first.
-const AUTO_BPH_ORDER = [28800, 21600, 25200, 36000, 18000];
+const AUTO_BPH_ORDER = [28800, 21600, 25200, 36000, 18000, 19800];
 function detectBph(samples, sr, liftAngle, opts = {}) {
   let best = null, last = null, weights = opts.weights || null, learned = false;
   const better = (r, b) => !b || (r.patternOk !== b.patternOk ? r.patternOk : r.contrast > b.contrast);
@@ -1569,12 +1625,80 @@ function releaseWakeLock() {
   if (wakeLock) { wakeLock.release().catch(()=>{}); wakeLock = null; }
 }
 
+// --- Microphone capture ---
+// Timing is everything here: a single lost 128-sample block shifts every
+// later tick by 2.7 ms. ScriptProcessorNode hands audio to the page's main
+// thread and silently drops blocks whenever that thread is briefly busy —
+// 35 ms lost over 30 s reads as about +100 s/d. An AudioWorklet copies the
+// audio on the audio thread instead and tags each chunk with its frame
+// number; any gap that does appear is filled with silence so later ticks
+// keep their true times. ScriptProcessor remains only as a fallback.
+const CAPTURE_WORKLET_SRC = `
+class TgCapture extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Float32Array(2048); this.n = 0; this.start = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    const len = ch && ch.length ? ch.length : 128;
+    if (this.n === 0) this.start = currentFrame;
+    if (ch && ch.length) this.buf.set(ch, this.n); else this.buf.fill(0, this.n, this.n + len);
+    this.n += len;
+    if (this.n >= this.buf.length) {
+      this.port.postMessage({ frame: this.start, data: this.buf }, [this.buf.buffer]);
+      this.buf = new Float32Array(2048);
+      this.n = 0;
+    }
+    return true;
+  }
+}
+registerProcessor('tg-capture', TgCapture);`;
+let captureNextFrame = null; // frame number the next captured chunk should start at
+
+function addCapturedChunk(frame, chunk) {
+  if (!isRecording) return; // a chunk queued before stopMic()
+  if (frame !== null && captureNextFrame !== null && frame > captureNextFrame) {
+    const gap = Math.min(frame - captureNextFrame, recordedSampleRate);
+    addCapturedChunk(null, new Float32Array(gap));
+  }
+  if (frame !== null) captureNextFrame = frame + chunk.length;
+  recordedAudio.push(chunk);
+  recordedLen += chunk.length;
+  const maxSamples = recordedSampleRate * LIVE_WINDOW_SEC;
+  while (recordedLen - recordedAudio[0].length >= maxSamples) {
+    recordedLen -= recordedAudio.shift().length;
+  }
+}
+
+async function createCaptureNode(ctx) {
+  if (ctx.audioWorklet && window.AudioWorkletNode) {
+    const blobUrl = URL.createObjectURL(new Blob([CAPTURE_WORKLET_SRC], { type: 'text/javascript' }));
+    for (const url of [blobUrl, 'data:text/javascript;charset=utf-8,' + encodeURIComponent(CAPTURE_WORKLET_SRC)]) {
+      try {
+        await ctx.audioWorklet.addModule(url);
+        const node = new AudioWorkletNode(ctx, 'tg-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+        node.port.onmessage = (e) => addCapturedChunk(e.data.frame, e.data.data);
+        URL.revokeObjectURL(blobUrl);
+        return node;
+      } catch (e) { /* try the next way of loading it */ }
+    }
+    URL.revokeObjectURL(blobUrl);
+  }
+  const node = ctx.createScriptProcessor(4096, 1, 1);
+  node.onaudioprocess = (e) => {
+    const t = e.playbackTime;
+    addCapturedChunk(typeof t === 'number' ? Math.round(t * ctx.sampleRate) : null,
+                     new Float32Array(e.inputBuffer.getChannelData(0)));
+  };
+  return node;
+}
+
 // --- Microphone ---
-async function startMic() {
+async function startMic(quick = false) {
   if (isRecording) { stopMic(); return; }
   if (isStartingMic) return; // guard against double-click during async startup
   isStartingMic = true;
-  micBtn.textContent = 'Starting...';
+  const btn = quick ? quickBtn : micBtn;
+  btn.textContent = 'Starting...';
+  (quick ? micBtn : quickBtn).disabled = true;
   try {
     const ACtx = window.AudioContext || window.webkitAudioContext;
     audioCtx = new ACtx();
@@ -1604,29 +1728,20 @@ async function startMic() {
     sourceNode.connect(filterNode);
     filterNode.connect(analyserNode);
 
-    // ScriptProcessorNode taps the filtered audio into a rolling buffer; the
-    // analysis runs on that buffer, exactly as it does on an uploaded file.
-    scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+    // The filtered audio is tapped into a rolling buffer; the analysis runs on
+    // that buffer, exactly as it does on an uploaded file.
     recordedAudio = [];
     recordedLen = 0;
     recordedSampleRate = audioCtx.sampleRate;
+    captureNextFrame = null;
     liveTrace = null;
     liveBphHint = null;
     liveWeights = null;
     liveAutoBph = null; liveAutoMiss = 0;
     liveSession++;
+    liveLast = null;
     wavePeak = 0;
-    scriptNode.onaudioprocess = function(e) {
-      // A queued callback can fire after stopMic() nulls audioCtx — bail out
-      if (!isRecording) return;
-      const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
-      recordedAudio.push(chunk);
-      recordedLen += chunk.length;
-      const maxSamples = recordedSampleRate * LIVE_WINDOW_SEC;
-      while (recordedLen - recordedAudio[0].length >= maxSamples) {
-        recordedLen -= recordedAudio.shift().length;
-      }
-    };
+    scriptNode = await createCaptureNode(audioCtx);
     silentGain = audioCtx.createGain();
     silentGain.gain.value = 0;
     filterNode.connect(scriptNode);
@@ -1638,21 +1753,24 @@ async function startMic() {
     recordStart = performance.now();
     isRecording = true;
     isStartingMic = false;
-    micBtn.textContent = 'Stop';
-    micBtn.classList.add('recording');
+    quickRun = quick;
+    btn.textContent = quick ? `Measuring… ${QUICK_SEC} s — tap to stop` : 'Stop';
+    btn.classList.add('recording');
     $('tipText').style.color = '';
-    $('tipText').textContent = 'Listening... Place caseback against the mic.';
+    $('tipText').textContent = quick
+      ? `Measuring for ${QUICK_SEC} seconds. Keep the caseback still against the mic.`
+      : 'Listening... Place caseback against the mic.';
     // Collapse settings and scroll to input on mobile
     $('mainApp').style.display = 'none';
     setTimeout(() => {
-      micBtn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      btn.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
     requestWakeLock();
     animFrame = requestAnimationFrame(processAndDraw);
   } catch (err) {
     console.error('Mic error:', err);
     isStartingMic = false;
-    micBtn.textContent = 'Start Microphone';
+    resetMicButtons();
     // Release anything acquired before the failure — otherwise the mic stays
     // live (recording indicator on) with no way to turn it off from the UI.
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
@@ -1667,13 +1785,24 @@ async function startMic() {
   }
 }
 
+function resetMicButtons() {
+  micBtn.textContent = 'Start Microphone';
+  quickBtn.textContent = `Measure ${QUICK_SEC} s`;
+  for (const b of [micBtn, quickBtn]) { b.classList.remove('recording'); b.disabled = false; }
+}
+
+// Returns a promise for the final analysis pass
 function stopMic(skipAnalysis) {
   isRecording = false;
-  micBtn.textContent = 'Start Microphone';
-  micBtn.classList.remove('recording');
+  quickRun = false;
+  resetMicButtons();
   $('mainApp').style.display = '';
   if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
-  if (scriptNode) { try { scriptNode.disconnect(); } catch(e){} scriptNode = null; }
+  if (scriptNode) {
+    try { scriptNode.disconnect(); } catch(e){}
+    if (scriptNode.port) scriptNode.port.onmessage = null; else scriptNode.onaudioprocess = null;
+    scriptNode = null;
+  }
   if (silentGain) { try { silentGain.disconnect(); } catch(e){} silentGain = null; }
   if (sourceNode) { try { sourceNode.disconnect(); } catch(e){} sourceNode = null; }
   if (filterNode) { try { filterNode.disconnect(); } catch(e){} filterNode = null; }
@@ -1684,7 +1813,31 @@ function stopMic(skipAnalysis) {
   releaseWakeLock();
   // A final pass over everything captured, once any pass still running is
   // done (Reset discards everything, so it skips this)
-  if (!skipAnalysis) (liveJob || Promise.resolve()).then(() => updateLiveResults());
+  if (skipAnalysis) return Promise.resolve();
+  return (liveJob || Promise.resolve()).then(() => updateLiveResults());
+}
+
+// Ends a timed run (when its time is up, or tapped early): stop, run the
+// final pass over the whole capture, and add the result to the Results Log
+// with the watch and position, so runs in different positions line up.
+function finishQuick() {
+  if (!quickRun) return;
+  const session = liveSession, ctx = resultContext();
+  const secs = recordedLen / Math.max(1, recordedSampleRate);
+  stopMic().then(() => {
+    if (session !== liveSession) return; // Reset in the meantime
+    const t = new Date(), name = `Mic ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    const L = liveLast, fixed = selectedBph();
+    resultsLog.push({
+      name, ...ctx, duration: secs,
+      bph: (L && L.bph) || fixed || AUTO_BPH_ORDER[0], auto: fixed === null,
+      liftAngle: L ? L.lift : getLiftAngle(),
+      result: L ? L.result : null, suggestion: L ? L.suggestion : null
+    });
+    renderLog();
+    $('tipText').textContent = `Measured for ${Math.round(secs)} s and added to the Results Log.`;
+    $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 // --- Shared result formatting ---
@@ -1718,6 +1871,7 @@ function updateLiveResults() {
   $('timingCard').style.display = '';
   $('resultsCard').style.display = '';
   if (!(recordedSampleRate > 0 && recordedLen >= recordedSampleRate * LIVE_MIN_SEC)) {
+    liveLast = null;
     showLiveResult(null);
     return liveJob || Promise.resolve();
   }
@@ -1754,6 +1908,7 @@ function updateLiveResults() {
     liveWeights = good ? result.weights : null;
     if (out.hinted) liveBphHint = { bph: fixed, suggestion: out.suggestion };
     const suggestion = !auto && liveBphHint && liveBphHint.bph === fixed ? liveBphHint.suggestion : null;
+    liveLast = { result, bph: out.bph, suggestion, lift };
     showLiveResult(result, out.bph, auto, suggestion, lift);
     drawTrace();
   }, err => {
@@ -2048,6 +2203,11 @@ micBtn.addEventListener('click', function(e) {
   startMic();
 });
 
+quickBtn.addEventListener('click', function(e) {
+  e.preventDefault();
+  if (quickRun) finishQuick(); else if (!isRecording) startMic(true);
+});
+
 fileBtn.addEventListener('click', function() {
   fileInput.click();
 });
@@ -2114,6 +2274,7 @@ function resetMic() {
   recordedAudio = [];
   recordedLen = 0;
   liveTrace = null;
+  liveLast = null;
   liveBphHint = null;
   liveWeights = null;
   liveAutoBph = null; liveAutoMiss = 0;
