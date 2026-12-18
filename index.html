@@ -494,6 +494,7 @@
         <mask id="htArmMask" maskUnits="userSpaceOnUse" x="52" y="60" width="196" height="100"><rect x="52" y="60" width="196" height="100" fill="url(#htFadeX)"/></mask>
         <mask id="htPhoneMask" maskUnits="userSpaceOnUse" x="108" y="0" width="84" height="86"><rect x="108" y="0" width="84" height="86" fill="url(#htFadeUp)"/></mask>
         <filter id="htBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="htSoft" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="0.9"/></filter>
         <linearGradient id="htStrap" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#14171f"/><stop offset="0.5" stop-color="#2e3344"/><stop offset="1" stop-color="#14171f"/></linearGradient>
         <linearGradient id="htSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b5162"/><stop offset="0.28" stop-color="#eef1f6"/><stop offset="0.55" stop-color="#a9b0bf"/><stop offset="0.85" stop-color="#6b7284"/><stop offset="1" stop-color="#454b5b"/></linearGradient>
         <linearGradient id="htSteelV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f6"/><stop offset="1" stop-color="#5f6779"/></linearGradient>
@@ -512,13 +513,20 @@
           <path d="M52 85 H248 V137 H52 Z" fill="url(#htArm)"/>
           <path d="M56 96 H244" fill="none" stroke="#fff" stroke-opacity="0.09" stroke-width="5" stroke-linecap="round" filter="url(#htBlur)"/>
           <!-- strap wrapping round the front of the wrist -->
-          <path d="M141 99 H159 L160 135.5 Q150 137.6 140 135.5 Z" fill="url(#htStrap)"/>
-          <path d="M142.8 102 L142 134.5 M157.2 102 L158 134.5" stroke="#5a637b" stroke-width="0.5" stroke-dasharray="1.4 1.4"/>
+          <path d="M140.4 101 H159.6 L160.3 135.5 Q150 137.6 139.7 135.5 Z" fill="url(#htStrap)"/>
+          <path d="M142.4 107 L141.8 134.5 M157.6 107 L158.2 134.5" stroke="#5a637b" stroke-width="0.5" stroke-dasharray="1.4 1.4"/>
           <!-- the watch's soft shadow on the skin -->
           <ellipse cx="153" cy="100" rx="22" ry="8" fill="#000" opacity="0.35" filter="url(#htBlur)"/>
         </g>
-        <!-- lugs at 6 o'clock -->
-        <path d="M140.2 97 h4.4 l-0.4 7 q-1.8 1.2 -3.6 0 Z M155.4 97 h4.4 l-0.4 7 q-1.8 1.2 -3.6 0 Z" fill="url(#htSteelV)" stroke="#3a4050" stroke-width="0.35"/>
+        <!-- the strap runs up between the lugs and tucks under the case (spring bar hidden) -->
+        <path d="M140.2 98 H159.8 V106 H140.2 Z" fill="url(#htStrap)"/>
+        <ellipse cx="150" cy="104.2" rx="10.5" ry="2.6" fill="#000" opacity="0.4" filter="url(#htSoft)"/>
+        <!-- lugs at 6 o'clock: horns curving down from the case -->
+        <ellipse cx="138.8" cy="111.3" rx="2.2" ry="0.8" fill="#000" opacity="0.25"/>
+        <ellipse cx="161.2" cy="111.3" rx="2.2" ry="0.8" fill="#000" opacity="0.25"/>
+        <path d="M136.6 97.5 L140.6 97.5 L140.6 107.8 Q140.5 111 138.6 111.2 Q136.8 111 136.7 107.8 Z" fill="url(#htSteelV)" stroke="#3a4050" stroke-width="0.35"/>
+        <path d="M159.4 97.5 L163.4 97.5 L163.3 107.8 Q163.2 111 161.4 111.2 Q159.5 111 159.4 107.8 Z" fill="url(#htSteelV)" stroke="#3a4050" stroke-width="0.35"/>
+        <path d="M137.3 99 V107.6 M160.1 99 V107.6" stroke="#fff" stroke-width="0.5" stroke-opacity="0.7" stroke-linecap="round"/>
         <!-- case side and crown -->
         <path d="M130 84.5 A20 14 0 0 0 170 84.5 L170 90.5 A20 14 0 0 1 130 90.5 Z" fill="url(#htSteel)" stroke="#2f3442" stroke-width="0.45"/>
         <rect x="169.6" y="85" width="4.6" height="5.6" rx="1.1" fill="url(#htSteelV)" stroke="#2f3442" stroke-width="0.35"/>
