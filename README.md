@@ -10,7 +10,7 @@ A single-file web app that measures mechanical watch accuracy using your phone's
 1. Open in Safari (iOS) or any desktop browser
 2. Pick your watch from the list to fill in its beat rate and lift angle, or leave the beat rate on **Auto-detect** and set the lift angle yourself. Optionally note the position (dial up, crown down…)
 3. Place the watch caseback against your phone's microphone. On an iPhone that's the small hole on the bottom edge, beside the charging port
-4. Tap **Start Microphone** — results appear after 5 seconds and keep refining over the most recent 30 seconds
+4. Tap **Measure 30 s**: it records for 30 seconds, stops by itself and adds the result to the Results Log, tagged with the watch and position, so you can measure each position in turn and compare. Or tap **Start Microphone** to keep listening until you stop it. Results appear after 5 seconds and keep refining over the most recent 30 seconds
 
 The level bar is in decibels and the waveform zooms itself to the signal (the `zoom ×N` label shows by how much), so a faint watch is still visible. If no audio reaches the app at all, it says so instead of waiting.
 
@@ -24,8 +24,8 @@ The level bar is in decibels and the waveform zooms itself to the signal (the `z
 - Rate with a quoted uncertainty (typically ±0.2–0.4 s/d from a 15–30 s phone recording)
 - Beat error and amplitude measured from the averaged tick/tock pattern
 - Timing trace like a bench timegrapher: one dot per beat, tick and tock as two lines
-- Watch presets for common Rolex, Tudor, Omega, Seiko and Grand Seiko models and Swiss/Japanese movements. Each fills in the beat rate and lift angle and says where the lift angle comes from; when no lift angle is published, it says amplitude is approximate
-- Auto-detects the beat rate by folding at all five standard rates and keeping the one with the clearest tick/tock pattern. If it can't confirm the rate, it says so and gives its best guess
+- Watch presets for common Rolex, Tudor, Omega, Vacheron Constantin, Audemars Piguet, Patek Philippe, Cartier, JLC, Zenith, Breitling, IWC, Longines, Seiko, King Seiko and Grand Seiko models and Swiss/Japanese movements. Each fills in the beat rate and lift angle and says where the lift angle comes from; when no lift angle is published, it says amplitude is approximate
+- Auto-detects the beat rate by folding at all six standard rates and keeping the one with the clearest tick/tock pattern. If it can't confirm the rate, it says so and gives its best guess
 - Warns when the beat pattern doesn't fit a beat rate you picked by hand, and names the rate it does fit
 - Notes the watch and position with each result, so readings in different positions can be compared
 - Remembers your settings in this browser
@@ -39,6 +39,7 @@ The level bar is in decibels and the waveform zooms itself to the signal (the `z
 ## Supported beat rates
 
 - 18,000 BPH (2.5 Hz)
+- 19,800 BPH (2.75 Hz) — the JLC 920 family: 1970s VC 222, AP Royal Oak "Jumbo", Patek Nautilus 3700
 - 21,600 BPH (3 Hz)
 - 25,200 BPH (3.5 Hz)
 - **28,800 BPH (4 Hz)** — default
@@ -60,5 +61,7 @@ The engine was checked against the [timegrapher corpus](https://github.com/peter
 ## Tech
 
 Single HTML file using the Web Audio API. A phone recording is too noisy to time ticks one by one, so the sound's energy envelope is folded at the watch's period: hundreds of beats stack into one clean average beat pattern. The audio is first split into seven bands from 0.8 to 16 kHz, each scaled by its own noise level; bands are then weighted by how clearly they show the beat (a matched filter), so the ticks are found wherever they are loudest relative to the background, and bands with only noise drop out. A search over period finds the fold that is sharpest; tracking that pattern's phase through the recording (each stretch compared against the pattern built from everything else, so it can't match itself) and fitting a robust line gives the rate and its uncertainty. The averaged pattern shows the escapement's separate sounds, so beat error comes from the offset between the tick and tock patterns, and amplitude from the time between the first sound (unlocking) and the last (drop) together with the lift angle.
+
+Microphone audio is captured with an AudioWorklet on the audio thread. The older ScriptProcessorNode drops a 128-sample block whenever the page is briefly busy, and each drop shifts every later tick by 2.7 ms; in testing that turned a +9 s/d watch into a +100 s/d reading. Each captured chunk carries its frame number, and any gap is filled with silence so later ticks keep their true times.
 
 The analysis runs in a background worker built from the page's own code, so the live display stays smooth on a phone; if a browser won't start the worker, it runs on the page instead.
