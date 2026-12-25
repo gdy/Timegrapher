@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Timegrapher">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="description" content="Measure a mechanical watch's rate, beat error and amplitude with your phone's microphone. Free, runs in the browser, nothing to install; audio never leaves your device.">
 <title>Watch Timegrapher</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%230a0a0a' stroke='%234a9eff' stroke-width='6'/><circle cx='50' cy='50' r='3' fill='%234a9eff'/><line x1='50' y1='50' x2='28' y2='35' stroke='%234a9eff' stroke-width='4' stroke-linecap='round'/><line x1='50' y1='50' x2='78' y2='29' stroke='%2300c853' stroke-width='3' stroke-linecap='round'/><line x1='50' y1='50' x2='25' y2='78' stroke='%23ff1744' stroke-width='1.5' stroke-linecap='round'/></svg>">
 <style>
@@ -245,7 +247,7 @@
   .btn-copy { border-color: #2a6; color: #3c8; font-size: 11px; min-height: 32px; padding: 6px 12px; }
   .btn-copy:hover { background: #1a3a2a; }
   .btn-copy.copied { background: #2a6; color: #000; border-color: #2a6; }
-  .btn-clear { border: none; background: transparent; color: #555; font-size: 11px; min-height: 32px; padding: 6px 12px; min-width: 60px; }
+  .btn-clear { border: none; background: transparent; color: #8a8a8a; font-size: 11px; min-height: 32px; padding: 6px 12px; min-width: 60px; }
   .btn-clear:hover { color: #e55; background: transparent; }
 
   @keyframes pulse {
@@ -283,13 +285,13 @@
 
   .result-box.wide { grid-column: 1 / -1; }
 
-  .result-label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+  .result-label { font-size: 10px; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
   .result-value { font-size: 20px; font-weight: bold; color: #4a9eff; }
   .result-value.good { color: #00c853; }
   .result-value.warn { color: #ffab00; }
   .result-value.bad { color: #ff1744; }
   .result-value.low-conf { opacity: 0.5; }
-  .result-unit { font-size: 10px; color: #555; }
+  .result-unit { font-size: 10px; color: #8a8a8a; }
 
   .tick-dot-strip {
     width: 100%;
@@ -304,12 +306,12 @@
 
   .tick-dot-strip canvas { width: 100%; height: 100%; display: block; }
 
-  .status { text-align: center; color: #666; font-size: 11px; margin-top: 6px; }
+  .status { text-align: center; color: #999; font-size: 11px; margin-top: 6px; }
   .status.active { color: #4a9eff; }
 
   .tip {
     text-align: center;
-    color: #555;
+    color: #8a8a8a;
     font-size: 11px;
     margin-top: 8px;
     line-height: 1.6;
@@ -333,21 +335,21 @@
   }
   .level-meter-bar {
     height: 100%;
-    width: 0%;
+    transform: scaleX(0);
+    transform-origin: left;
     background: #4a9eff;
     border-radius: 2px;
-    transition: width 0.05s linear;
   }
 
   .threshold-info {
     font-size: 10px;
-    color: #555;
+    color: #858585;
     text-align: center;
     margin-bottom: 6px;
   }
   .setting-note {
     font-size: 11px;
-    color: #6b7a99;
+    color: #8593b3;
     margin: -6px 0 10px;
     line-height: 1.4;
   }
@@ -372,8 +374,11 @@
     font-weight: bold;
     font-size: 13px;
     color: #e0e0e0;
+    overflow-wrap: anywhere;
   }
   .result-entry-rate {
+    flex-shrink: 0;
+    margin-left: 10px;
     font-size: 16px;
     font-weight: bold;
   }
@@ -382,12 +387,12 @@
   .result-entry-rate.bad { color: #ff1744; }
   .result-entry-details {
     font-size: 11px;
-    color: #666;
+    color: #909090;
     line-height: 1.6;
   }
   .result-entry-note {
     font-size: 10px;
-    color: #555;
+    color: #8a8a8a;
     font-style: italic;
     margin-top: 3px;
   }
@@ -510,7 +515,7 @@
         <g mask="url(#htArmMask)">
           <!-- shadow under the arm -->
           <ellipse cx="150" cy="142" rx="96" ry="6" fill="#000" opacity="0.45" filter="url(#htBlur)"/>
-          <!-- forearm narrowing to the wrist, rounded: lit along the top, rim light underneath -->
+          <!-- forearm: straight and level, rounded shading, lit along the top -->
           <path d="M52 85 H248 V137 H52 Z" fill="url(#htArm)"/>
           <path d="M56 96 H244" fill="none" stroke="#fff" stroke-opacity="0.09" stroke-width="5" stroke-linecap="round" filter="url(#htBlur)"/>
           <!-- strap wrapping round the front of the wrist -->
@@ -637,7 +642,7 @@
       <div class="result-unit">degrees</div>
     </div>
   </div>
-  <p class="status" id="statusText"></p>
+  <p class="status" id="statusText" role="status"></p>
   <div class="btn-row" style="margin-top:10px; justify-content:center;">
     <button class="btn-copy" id="copyLiveBtn" title="Copy these results as text." style="display:none;">Copy Results</button>
     <button class="btn-clear" id="resetBtn" title="Stop and clear the live results and timing trace.">Reset</button>
@@ -732,7 +737,8 @@ let recordedAudio = []; // buffered mic chunks, trimmed to LIVE_WINDOW_SEC
 let recordedLen = 0;
 let recordedSampleRate = 0;
 let isStartingMic = false;
-let wakeLock = null;
+let startToken = 0;     // bumped by Start and Stop: tells a slow start-up it was cancelled
+let liveTimer = null;
 let liveTrace = null;   // { points, interval } from the last live analysis
 let liveBphHint = null; // { bph, suggestion } cached while the pattern mismatches
 let liveWeights = null; // band weights from the last good live analysis
@@ -800,7 +806,7 @@ const WATCH_PRESETS = [
   // lift angle; each preset keeps its own brand's figure and says so.
   ['Vacheron Constantin', [
     { id: 'vc-222-1120', name: 'Vacheron Constantin 222 (1977) and other 1120-based', cal: 'cal. 1120 (JLC 920 base)', short: 'VC 1120', bph: 19800, lift: 52, liftNote: 'sources give 52–58° for this movement family' },
-    { id: 'vc-222-2455', name: 'Vacheron Constantin Historiques 222 (2022), Fiftysix', cal: 'cal. 2455/2', short: 'VC 2455', bph: 28800, lift: null },
+    { id: 'vc-222-2455', name: 'Vacheron Constantin Historiques 222 (2022)', cal: 'cal. 2455/2', short: 'VC 2455', bph: 28800, lift: null },
     { id: 'vc-5100', name: 'Vacheron Constantin Overseas (current)', cal: 'cal. 5100', short: 'VC 5100', bph: 28800, lift: null }
   ]],
   ['Audemars Piguet', [
@@ -818,7 +824,7 @@ const WATCH_PRESETS = [
     { id: 'jlc-822', name: 'Jaeger-LeCoultre Reverso (hand-wound)', cal: 'cal. 822', short: 'JLC 822', bph: 21600, lift: null },
     { id: 'zenith-400', name: 'Zenith El Primero chronographs', cal: 'El Primero 400', short: 'Zenith El Primero', bph: 36000, lift: 52 },
     { id: 'breitling-b01', name: 'Breitling Navitimer, Chronomat, Top Time', cal: 'cal. B01', short: 'Breitling B01', bph: 28800, lift: null },
-    { id: 'iwc-82000', name: 'IWC Pilot\u2019s, Portugieser, Ingenieur', cal: 'cal. 82000 family', short: 'IWC 82000', bph: 28800, lift: null },
+    { id: 'iwc-82000', name: 'IWC Big Pilot 43, Portugieser Automatic 40, Aquatimer', cal: 'cal. 82000 family', short: 'IWC 82000', bph: 28800, lift: null },
     { id: 'longines-l888', name: 'Longines HydroConquest, Spirit, Master', cal: 'cal. L888', short: 'Longines L888', bph: 25200, lift: 51, liftNote: 'unconfirmed' }
   ]],
   ['Seiko & Grand Seiko', [
@@ -931,22 +937,24 @@ function contextText(c) {
 }
 
 // --- Canvas sizing ---
+// Matches a canvas's pixels to its size on screen. Setting width or height
+// clears a canvas, so it's left alone when nothing changed.
 function sizeCanvas(canvas) {
-  const rect = canvas.parentElement.getBoundingClientRect();
-  canvas.width = Math.round(rect.width * devicePixelRatio);
-  canvas.height = Math.round(rect.height * devicePixelRatio);
+  const w = Math.round(canvas.clientWidth * devicePixelRatio), h = Math.round(canvas.clientHeight * devicePixelRatio);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
 }
-function paintIdleCanvases() {
+function paintIdleWave() {
+  sizeCanvas(waveCanvas);
   waveCtx.fillStyle = '#0d1220';
   waveCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
-  drawTrace(); // repaints the retained trace; no-op when empty or hidden
 }
+// Phones fire resize whenever the address bar slides away, recording or not
 window.addEventListener('resize', () => {
-  sizeCanvas(waveCanvas); sizeCanvas(dotCanvas);
-  // Resizing clears canvas content — repaint when the rAF loop isn't running
-  if (!isRecording) paintIdleCanvases();
+  if (isRecording) sizeCanvas(waveCanvas); else paintIdleWave();
+  drawTrace();
 });
-setTimeout(() => { sizeCanvas(waveCanvas); sizeCanvas(dotCanvas); paintIdleCanvases(); }, 100);
+paintIdleWave();
 
 // Selected beat rate, or null for Auto-detect
 function selectedBph() {
@@ -961,7 +969,8 @@ function getLiftAngle() {
 // --- Waveform + level meter via rAF polling ---
 let timeDomainBuf = null;
 let animFrame = null;
-let lastResultsUpdate = 0;
+let lastResultsUpdate = -Infinity;
+let firstPassDue = true; // analyse as soon as there is enough audio, not at the next 3 s tick
 let wavePeak = 0;
 
 function processAndDraw() {
@@ -1012,22 +1021,31 @@ function processAndDraw() {
 
   // Level in decibels: -60 dBFS (empty) to -10 dBFS (full)
   const db = 20 * Math.log10(Math.max(maxLevel, 1e-6));
-  levelBar.style.width = Math.max(0, Math.min(100, (db + 60) * 2)) + '%';
-
-  if (quickRun) {
-    const got = recordedLen / Math.max(1, recordedSampleRate);
-    if (got >= QUICK_SEC) { finishQuick(); return; }
-    quickBtn.textContent = `Measuring… ${Math.ceil(QUICK_SEC - got)} s — tap to stop`;
-  }
-
-  const now = performance.now();
-  if (now - lastResultsUpdate > 3000) { // analyze every 3s
-    lastResultsUpdate = now;
-    updateLiveResults(); // runs in the background; skipped while one is running
-  }
+  setLevel((db + 60) / 50);
 
   animFrame = requestAnimationFrame(processAndDraw);
 }
+
+function setLevel(v) {
+  levelBar.style.transform = `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`;
+}
+
+// Countdown and analysis run off a timer, not the drawing loop: browsers stop
+// drawing a page that isn't visible, and a timed run would never finish.
+function liveTick() {
+  if (!isRecording) return;
+  const got = recordedLen / Math.max(1, recordedSampleRate), now = performance.now();
+  if (quickRun) {
+    if (got >= QUICK_SEC) { finishQuick(); return; }
+    quickBtn.textContent = quickText(got);
+  }
+  if (now - lastResultsUpdate >= 3000 || (firstPassDue && got >= LIVE_MIN_SEC)) {
+    if (got >= LIVE_MIN_SEC) firstPassDue = false;
+    lastResultsUpdate = now;
+    updateLiveResults(); // runs in the background; skipped while one is running
+  }
+}
+const quickText = (got) => `Measuring… ${Math.ceil(QUICK_SEC - got)} s — tap to stop`;
 
 // --- Analysis engine: epoch folding ---
 // A tick is far too quiet in a phone recording to time one at a time, so
@@ -1045,7 +1063,6 @@ const TG = {
   UNPATTERNED_MIN_CONTRAST: 6, // ...when the fold shows no tick/tock pattern
   MIN_CORR: 0.2,            // segment-vs-reference profile correlation
   MIN_DURATION: 4,          // seconds
-  BPH_OPTIONS: [18000, 19800, 21600, 25200, 28800, 36000],
   // Where a tick's energy lands depends on the watch, the case and the
   // phone's mic, so the envelope is built per band and the bands that
   // carry ticks are found from the recording itself.
@@ -1097,7 +1114,7 @@ function tgBandEnvelopes(samples, sr, bin) {
       }
       e[i] = acc;
     }
-    bands.push({ idx, lo, hi, e });
+    bands.push({ idx, e });
   }
   tgBandCache.set(samples, { sr, bin, bands });
   return bands;
@@ -1172,54 +1189,55 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   if (nBlk < 4) return null;
   const bands = [];
   for (const src of tgBandEnvelopes(samples, sr, bin)) {
-    const { idx, lo, hi } = src;
-    const e = Float32Array.from(src.e); // scaled and clipped below; the cache stays raw
+    const raw = src.e; // cached and shared between beat rates: never modified
     const blkMean = new Float64Array(nBlk), blkMax = new Float64Array(nBlk);
     for (let k = 0; k < nBlk; k++) {
       let s = 0, m = 0;
-      for (let i = k * blk; i < (k + 1) * blk; i++) { s += e[i]; if (e[i] > m) m = e[i]; }
+      for (let i = k * blk, e = i + blk; i < e; i++) { const v = raw[i]; s += v; if (v > m) m = v; }
       blkMean[k] = s / blk; blkMax[k] = m;
     }
-    const noise = tgMedian(blkMean);
-    if (!(noise > 0)) continue; // nothing in this band
-    for (let i = 0; i < n; i++) e[i] /= noise;
-    for (let k = 0; k < nBlk; k++) { blkMean[k] /= noise; blkMax[k] /= noise; }
-    bands.push({ idx, lo, hi, e, blkMean, blkMax });
+    // Digital silence (a dropout, a padded file) says nothing about the noise
+    const heard = Array.from(blkMean.keys()).filter(k => blkMean[k] > 1e-12);
+    if (heard.length < 4) continue; // nothing in this band
+    const noise = tgMedian(heard.map(k => blkMean[k]));
+    bands.push({ idx: src.idx, raw, noise, blkMean, cap: 3 * tgMedian(heard.map(k => blkMax[k])) / noise });
   }
   if (!bands.length) return null; // digital silence
 
   // Bumps, handling noise and speech carry thousands of ticks' worth of
   // energy across every band. Blank any period-long block that is far
-  // louder than typical, then clip what remains to a few times the usual
+  // louder than typical, and clip the rest to a few times the usual
   // per-beat peak.
   const loud = new Uint8Array(nBlk);
   for (let k = 0; k < nBlk; k++) {
     let s = 0;
-    for (const b of bands) s += b.blkMean[k];
+    for (const b of bands) s += b.blkMean[k] / b.noise;
     loud[k] = s / bands.length > 6 ? 1 : 0;
   }
-  for (const b of bands) {
-    const cap = 3 * tgMedian(b.blkMax), e = b.e;
-    for (let k = 0; k < nBlk; k++) {
-      for (let i = k * blk; i < (k + 1) * blk; i++) {
-        if (loud[k]) e[i] = 1; else if (e[i] > cap) e[i] = cap;
+  // Adds w times a band's scaled, blanked and clipped envelope to `out`,
+  // `cf` fine bins to each output bin.
+  const addBand = (b, w, cf, out) => {
+    const { raw, cap } = b, g = 1 / b.noise;
+    let i = 0, left = blk, k = 0, quiet = !loud[0];
+    for (let o = 0; o < out.length; o++) {
+      let s = 0;
+      for (let j = 0; j < cf; j++, i++) {
+        if (left === 0) { left = blk; quiet = !(++k < nBlk && loud[k]); }
+        left--;
+        if (quiet) { const v = raw[i] * g; s += v > cap ? cap : v; } else s += 1;
       }
+      out[o] += w * s;
     }
-    for (let i = nBlk * blk; i < n; i++) if (e[i] > cap) e[i] = cap;
-  }
+  };
 
   const cf = TG.COARSE_FACTOR, nc = Math.floor(n / cf), cbd = bd * cf;
-  for (const b of bands) {
-    b.c = new Float32Array(nc);
-    for (let i = 0; i < nc; i++) {
-      let s = 0; const o = i * cf;
-      for (let j = 0; j < cf; j++) s += b.e[o + j];
-      b.c[i] = s;
-    }
-  }
-  const mix = (w, key, len) => {
-    const out = new Float32Array(len);
-    bands.forEach((b, k) => { if (w[k] > 0) { const a = b[key]; for (let i = 0; i < len; i++) out[i] += w[k] * a[i]; } });
+  const coarse = (b) => { // built on first use: most bands are never needed alone
+    if (!b.c) { b.c = new Float32Array(nc); addBand(b, 1, cf, b.c); }
+    return b.c;
+  };
+  const mixCoarse = (w) => {
+    const out = new Float32Array(nc);
+    bands.forEach((b, k) => { if (w[k] > 0) { const a = coarse(b), g = w[k]; for (let i = 0; i < nc; i++) out[i] += g * a[i]; } });
     return out;
   };
 
@@ -1227,25 +1245,67 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   // Long recordings are searched in up to six 20 s chunks (cost grows with
   // the square of chunk length); the best chunk seeds the tracking below.
   const chunkSec = dur <= 30 ? dur : 20;
-  const nChunks = dur <= 30 ? 1 : Math.min(6, Math.floor(dur / chunkSec));
+  const nChunks = dur <= 30 ? 1 : Math.min(6, Math.ceil(dur / chunkSec));
   const chunkStarts = [];
   for (let c = 0; c < nChunks; c++) chunkStarts.push(nChunks === 1 ? 0 : c * (dur - chunkSec) / (nChunks - 1));
   const nbc = Math.max(8, Math.round(P0 / cbd));
   const profC = new Float64Array(nbc), wtC = new Float64Array(nbc);
   const step = 0.0005 / chunkSec * 86400; // 0.5 ms of drift across the chunk
+  const nTrial = Math.floor(2 * TG.MAX_RATE / step + 1e-9) + 1;
+  const trialRate = (t) => -TG.MAX_RATE + t * step;
+  const binsAt = (r) => P0 / (1 + r / 86400) / cbd;
+  // Folding every sample at each of ~800 trial rates is nearly all of the
+  // work, yet over a second or two neighbouring rates fold almost alike. So
+  // short blocks are folded once per group of rates, and each trial just
+  // adds the blocks up, shifted. That ranks the trials; the winner's score
+  // is then computed exactly.
+  const blkN = Math.max(1, Math.round(1.6 / cbd));
+  const grpN = Math.max(1, Math.round(0.0005 / (blkN * cbd) * 86400 / step)); // ±0.25 ms smear per block
   const search = (envC, starts) => {
     let best = null;
+    const exact = (i0, i1, r) => tgSharpness(profC, tgFold(envC, i0, i1, binsAt(r), nbc, profC, wtC), nbc);
     for (const startSec of starts) {
       const i0 = Math.floor(startSec / cbd), i1 = Math.min(nc, Math.floor((startSec + chunkSec) / cbd));
-      const scores = [];
-      let bs = -1, br = 0;
-      for (let r = -TG.MAX_RATE; r <= TG.MAX_RATE; r += step) {
-        const mean = tgFold(envC, i0, i1, P0 / (1 + r / 86400) / cbd, nbc, profC, wtC);
-        const s = tgSharpness(profC, mean, nbc);
-        scores.push(s);
-        if (s > bs) { bs = s; br = r; }
+      const nb0 = Math.max(1, Math.round((i1 - i0) / blkN));
+      const edge = Array.from({ length: nb0 + 1 }, (_, j) => i0 + Math.round(j * (i1 - i0) / nb0));
+      const pre = new Float64Array(nb0 * nbc), acc = new Float64Array(nbc), rough = new Float64Array(nTrial);
+      for (let g0 = 0; g0 < nTrial; g0 += grpN) {
+        const g1 = Math.min(nTrial, g0 + grpN), kg = nbc / binsAt(trialRate((g0 + g1 - 1) / 2));
+        for (let j = 0; j < nb0; j++) {
+          tgFoldSums(envC, edge[j], edge[j + 1], nbc / kg, nbc, profC, wtC);
+          let s = 0, w = 0;
+          for (let b = 0; b < nbc; b++) { s += profC[b]; w += wtC[b]; }
+          const m = s / w; // departures from the block's mean, so uneven bin weights drop out
+          for (let b = 0, o = j * nbc; b < nbc; b++) pre[o + b] = profC[b] - m * wtC[b];
+        }
+        for (let t = g0; t < g1; t++) {
+          const dk = nbc / binsAt(trialRate(t)) - kg;
+          acc.fill(0);
+          for (let j = 0; j < nb0; j++) {
+            const sh = ((Math.round((edge[j] + edge[j + 1]) / 2 * dk) % nbc) + nbc) % nbc, o = j * nbc;
+            for (let b = sh, q = o; b < nbc; b++, q++) acc[b] += pre[q];
+            for (let b = 0, q = o + nbc - sh; b < sh; b++, q++) acc[b] += pre[q];
+          }
+          let s = 0;
+          for (let b = 0; b < nbc; b++) s += acc[b] * acc[b];
+          rough[t] = s;
+        }
       }
-      const med = tgMedian(scores);
+      // Exact scores around the best few peaks, and at an even spread of
+      // trials to put the rough median on the same scale
+      const order = Array.from(rough.keys()).sort((a, b) => rough[b] - rough[a]), peaks = [];
+      for (const t of order) { if (peaks.every(p => Math.abs(p - t) > 3)) peaks.push(t); if (peaks.length === 3) break; }
+      const seen = new Set();
+      let bs = -1, br = 0;
+      for (const p of peaks) for (let t = Math.max(0, p - 2); t <= Math.min(nTrial - 1, p + 2); t++) {
+        if (seen.has(t)) continue;
+        seen.add(t);
+        const s = exact(i0, i1, trialRate(t));
+        if (s > bs) { bs = s; br = trialRate(t); }
+      }
+      const ratio = [];
+      for (let k = 0; k < 25; k++) { const t = Math.floor((k + 0.5) * nTrial / 25); if (rough[t] > 0) ratio.push(exact(i0, i1, trialRate(t)) / rough[t]); }
+      const med = tgMedian(rough) * tgMedian(ratio);
       const contrast = med > 0 ? bs / med : 0;
       if (!best || contrast > best.contrast) best = { contrast, rate: br, startSec };
     }
@@ -1261,7 +1321,7 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   if (opts.weights) {
     const w = bands.map(b => opts.weights[b.idx] || 0);
     if (w.some(v => v > 0)) {
-      weightsTry = search(mix(w, 'c', nc), chunkStarts);
+      weightsTry = search(mixCoarse(w), chunkStarts);
       if (weightsTry.contrast >= TG.MIN_CONTRAST) candidates.push({ w, best: weightsTry });
     }
   }
@@ -1273,12 +1333,12 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     // when it isn't (ticks confined to one narrow band), search each band
     // alone and let the strongest one lead.
     const equal = bands.map(() => 1);
-    const best0 = search(mix(equal, 'c', nc), chunkStarts);
+    const best0 = search(mixCoarse(equal), chunkStarts);
     candidates.push({ w: equal, best: best0 });
     let seed = best0;
     if (best0.contrast < TG.MIN_CONTRAST) {
       bands.forEach((b, k) => {
-        const r = search(b.c, chunkStarts);
+        const r = search(coarse(b), chunkStarts);
         const w = bands.map((_, j) => j === k ? 1 : 0);
         candidates.push({ w, best: r });
         if (r.contrast > seed.contrast) seed = r;
@@ -1291,22 +1351,22 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     const i0 = Math.floor(seed.startSec / cbd), i1 = Math.min(nc, Math.floor((seed.startSec + chunkSec) / cbd));
     const Ps = P0 / (1 + seed.rate / 86400) / cbd;
     const w = bands.map(b => {
-      tgFold(b.c, i0, i1, Ps, nbc, profC, wtC);
+      tgFold(coarse(b), i0, i1, Ps, nbc, profC, wtC);
       const med = tgMedian(profC);
       const sig = tgMedian(Array.from(profC, v => Math.abs(v - med))) * 1.4826;
       let peak = 0;
       for (let j = 0; j < nbc; j++) peak = Math.max(peak, profC[j] - med);
       return sig > 0 && peak / sig >= TG.BAND_MIN_SNR ? peak / (sig * sig) : 0;
     });
-    if (w.some(v => v > 0)) candidates.push({ w, best: search(mix(w, 'c', nc), [seed.startSec]) });
+    if (w.some(v => v > 0)) candidates.push({ w, best: search(mixCoarse(w), [seed.startSec]) });
   }
   let pick = candidates[0];
   for (const c of candidates) if (c.best.contrast > pick.best.contrast) pick = c;
   const best = pick.best;
   const fail = { ok: false, contrast: best.contrast, duration: dur };
   if (best.contrast < TG.MIN_CONTRAST) return fail;
-  const env = mix(pick.w, 'e', n);
-  const bandsUsed = bands.filter((_, k) => pick.w[k] > 0).map(b => [b.lo, Math.round(b.hi)]);
+  const env = new Float32Array(n);
+  bands.forEach((b, k) => { if (pick.w[k] > 0) addBand(b, pick.w[k], 1, env); });
   const weights = TG.BANDS.map((_, k) => { const j = bands.findIndex(b => b.idx === k); return j >= 0 ? pick.w[j] : 0; });
 
   // --- Fine search on the full-resolution envelope ---
@@ -1648,20 +1708,8 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
   return {
     ok: true, rate, rateErr, beatError, beatErrorShaky, amplitude, patternOk,
     avgInterval: P / 2, beats: Math.round(quality * dur / (P / 2)),
-    duration: dur, contrast: best.contrast, quality, trace, bandsUsed, weights
+    duration: dur, contrast: best.contrast, quality, trace, weights
   };
-}
-
-// When the beat pattern doesn't fit the selected rate, see whether exactly
-// one of the other standard rates does.
-function suggestBph(samples, sr, currentBph) {
-  const hits = [];
-  for (const bph of TG.BPH_OPTIONS) {
-    if (bph === currentBph) continue;
-    const r = analyzeBeats(samples, sr, 3600 / bph, 0);
-    if (r && r.ok && r.patternOk) hits.push(bph);
-  }
-  return hits.length === 1 ? hits[0] : null;
 }
 
 // Auto-detect: fold at every standard rate and keep the sharpest. The rates
@@ -1673,10 +1721,11 @@ function suggestBph(samples, sr, currentBph) {
 // (e.g. 36,000 for an 18,000 watch), which stacks tick on tock into one even
 // sharper cluster, so rates that pass the tick/tock check come first.
 const AUTO_BPH_ORDER = [28800, 21600, 25200, 36000, 18000, 19800];
-function detectBph(samples, sr, liftAngle, opts = {}) {
+function detectBph(samples, sr, liftAngle, opts = {}, skipBph = 0) {
   let best = null, last = null, weights = opts.weights || null, learned = false;
   const better = (r, b) => !b || (r.patternOk !== b.patternOk ? r.patternOk : r.contrast > b.contrast);
   for (const bph of AUTO_BPH_ORDER) {
+    if (bph === skipBph) continue;
     // Once one rate has found which bands carry the ticks, the other rates
     // only try those bands (the full band search is most of the cost)
     const r = analyzeBeats(samples, sr, 3600 / bph, liftAngle, learned ? { weights, weightsOnly: true } : { weights });
@@ -1689,6 +1738,12 @@ function detectBph(samples, sr, liftAngle, opts = {}) {
   return best || { bph: null, result: last };
 }
 
+// The beat pattern doesn't fit the selected rate: which other rate does?
+function suggestBph(samples, sr, currentBph, weights) {
+  const d = detectBph(samples, sr, 0, { weights }, currentBph);
+  return d.result && d.result.ok && d.result.patternOk ? d.bph : null;
+}
+
 // One analysis pass as the UI needs it. req: { bph (null = Auto), lift,
 // weights, lockedBph (Auto: a rate found earlier to keep using), wantHint
 // (fixed rate: name the rate that fits if this one doesn't) }.
@@ -1697,7 +1752,7 @@ function tgAnalyzeCapture(samples, sr, req) {
   if (req.bph) {
     const result = analyzeBeats(samples, sr, 3600 / req.bph, req.lift, opts);
     const hinted = !!(req.wantHint && result && result.ok && !result.patternOk);
-    return { bph: req.bph, result, hinted, suggestion: hinted ? suggestBph(samples, sr, req.bph) : null };
+    return { bph: req.bph, result, hinted, suggestion: hinted ? suggestBph(samples, sr, req.bph, result.weights) : null };
   }
   if (req.lockedBph) {
     return { bph: req.lockedBph, result: analyzeBeats(samples, sr, 3600 / req.lockedBph, req.lift, opts) };
@@ -1758,12 +1813,26 @@ function tgRun(samples, sr, req) {
 }
 
 // --- Screen wake lock ---
+// The browser drops the lock whenever the page is hidden, so it's requested
+// again on return; one granted after recording ended is released at once.
+let wakeLock = null;
 async function requestWakeLock() {
-  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {}
+  if (!('wakeLock' in navigator)) return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (isRecording && !wakeLock) {
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+    } else lock.release().catch(() => {});
+  } catch (e) { /* low battery or not allowed: the screen may just dim */ }
 }
 function releaseWakeLock() {
-  if (wakeLock) { wakeLock.release().catch(()=>{}); wakeLock = null; }
+  if (wakeLock) wakeLock.release().catch(() => {});
+  wakeLock = null;
 }
+document.addEventListener('visibilitychange', () => {
+  if (isRecording && document.visibilityState === 'visible') requestWakeLock();
+});
 
 // --- Microphone capture ---
 // Timing is everything here: a single lost 128-sample block shifts every
@@ -1792,20 +1861,33 @@ class TgCapture extends AudioWorkletProcessor {
 }
 registerProcessor('tg-capture', TgCapture);`;
 let captureNextFrame = null; // frame number the next captured chunk should start at
+let captureBroken = false;   // the audio was interrupted since the last chunk
 
+// Only unbroken audio can be timed. A short gap is filled with silence, but
+// after an interruption (a call, Siri, another app taking the mic) the length
+// of the gap is unknown, since frame numbers stop while audio is suspended.
+// Everything before it is dropped and the capture starts over.
 function addCapturedChunk(frame, chunk) {
   if (!isRecording) return; // a chunk queued before stopMic()
-  if (frame !== null && captureNextFrame !== null && frame > captureNextFrame) {
-    const gap = Math.min(frame - captureNextFrame, recordedSampleRate);
-    addCapturedChunk(null, new Float32Array(gap));
+  const gap = frame !== null && captureNextFrame !== null ? frame - captureNextFrame : 0;
+  if (captureBroken || gap > recordedSampleRate) {
+    captureBroken = false;
+    captureNextFrame = null;
+    recordedAudio = [];
+    recordedLen = 0;
+    firstPassDue = true;
+    $('tipText').textContent = 'The audio was interrupted, so measuring has started again.';
+    return; // this chunk may straddle the interruption
   }
+  if (gap > 0) pushCaptured(new Float32Array(gap));
   if (frame !== null) captureNextFrame = frame + chunk.length;
+  pushCaptured(chunk);
+}
+function pushCaptured(chunk) {
   recordedAudio.push(chunk);
   recordedLen += chunk.length;
   const maxSamples = recordedSampleRate * LIVE_WINDOW_SEC;
-  while (recordedLen - recordedAudio[0].length >= maxSamples) {
-    recordedLen -= recordedAudio.shift().length;
-  }
+  while (recordedLen - recordedAudio[0].length >= maxSamples) recordedLen -= recordedAudio.shift().length;
 }
 
 async function createCaptureNode(ctx) {
@@ -1836,24 +1918,36 @@ async function startMic(quick = false) {
   if (isRecording) { stopMic(); return; }
   if (isStartingMic) return; // guard against double-click during async startup
   isStartingMic = true;
+  const token = ++startToken;
   const btn = quick ? quickBtn : micBtn;
   btn.textContent = 'Starting...';
   (quick ? micBtn : quickBtn).disabled = true;
   try {
-    const ACtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new ACtx();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const ctx = audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Not awaited: Safari may leave this pending until the mic is granted
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
 
-    micStream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
+    if (token !== startToken) { stream.getTracks().forEach(t => t.stop()); return; } // Reset while starting
+    micStream = stream;
     // iOS can suspend or interrupt the audio context when the mic switches
     // the audio session over; nothing then flows and the app sits at 0 s.
-    if (audioCtx.state !== 'running') { try { await audioCtx.resume(); } catch (e) {} }
-    audioCtx.onstatechange = () => {
-      if (isRecording && audioCtx && audioCtx.state !== 'running' && audioCtx.state !== 'closed') {
-        audioCtx.resume().catch(() => {});
-      }
+    if (ctx.state !== 'running') {
+      await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+      if (token !== startToken) return;
+    }
+    ctx.onstatechange = () => {
+      if (!isRecording || ctx !== audioCtx || ctx.state === 'running' || ctx.state === 'closed') return;
+      captureBroken = true;
+      ctx.resume().catch(() => {});
+    };
+    // Unplugged, or permission withdrawn: keep what was captured
+    stream.getAudioTracks()[0].onended = () => {
+      if (!isRecording || stream !== micStream) return;
+      if (quickRun) finishQuick(); else stopMic();
+      $('tipText').textContent = 'The microphone was disconnected.';
     };
 
     sourceNode = audioCtx.createMediaStreamSource(micStream);
@@ -1874,6 +1968,7 @@ async function startMic(quick = false) {
     recordedLen = 0;
     recordedSampleRate = audioCtx.sampleRate;
     captureNextFrame = null;
+    captureBroken = false;
     liveTrace = null;
     liveBphHint = null;
     liveWeights = null;
@@ -1881,7 +1976,9 @@ async function startMic(quick = false) {
     liveSession++;
     liveLast = null;
     wavePeak = 0;
-    scriptNode = await createCaptureNode(audioCtx);
+    const capture = await createCaptureNode(ctx);
+    if (token !== startToken) return;
+    scriptNode = capture;
     silentGain = audioCtx.createGain();
     silentGain.gain.value = 0;
     filterNode.connect(scriptNode);
@@ -1889,17 +1986,18 @@ async function startMic(quick = false) {
     silentGain.connect(audioCtx.destination);
 
     timeDomainBuf = null;
-    lastResultsUpdate = 0;
+    lastResultsUpdate = -Infinity;
+    firstPassDue = true;
     recordStart = performance.now();
     isRecording = true;
     isStartingMic = false;
     quickRun = quick;
-    btn.textContent = quick ? `Measuring… ${QUICK_SEC} s — tap to stop` : 'Stop';
+    btn.textContent = quick ? quickText(0) : 'Stop';
     btn.classList.add('recording');
     $('tipText').style.color = '';
     $('tipText').textContent = quick
-      ? `Measuring for ${QUICK_SEC} seconds. Keep the caseback still against the mic.`
-      : 'Listening... Place caseback against the mic.';
+      ? `Measuring for ${QUICK_SEC} seconds. Rest the mic on the watch and keep both still.`
+      : 'Listening... Rest the mic on the watch and keep both still.';
     // Collapse settings and scroll to input on mobile
     $('mainApp').style.display = 'none';
     setTimeout(() => {
@@ -1907,7 +2005,10 @@ async function startMic(quick = false) {
     }, 100);
     requestWakeLock();
     animFrame = requestAnimationFrame(processAndDraw);
+    liveTimer = setInterval(liveTick, 250);
+    liveTick();
   } catch (err) {
+    if (token !== startToken) return;
     console.error('Mic error:', err);
     isStartingMic = false;
     resetMicButtons();
@@ -1916,7 +2017,7 @@ async function startMic(quick = false) {
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (audioCtx) { audioCtx.close().catch(()=>{}); audioCtx = null; }
     sourceNode = null; filterNode = null; analyserNode = null; scriptNode = null; silentGain = null;
-    const msg = err.name === 'NotAllowedError' ? 'Microphone permission denied. Check Settings > Safari > Microphone.'
+    const msg = err.name === 'NotAllowedError' ? 'Microphone access is blocked. Allow it for this site in your browser settings (iPhone: Settings > Apps > Safari > Microphone), then try again.'
       : err.name === 'NotFoundError' ? 'No microphone found.'
       : err.name === 'NotSupportedError' ? 'Microphone not available in this browser. Try opening in Safari.'
       : 'Could not access microphone: ' + err.message;
@@ -1934,7 +2035,10 @@ function resetMicButtons() {
 // Returns a promise for the final analysis pass
 function stopMic(skipAnalysis) {
   isRecording = false;
+  isStartingMic = false;
+  startToken++;
   quickRun = false;
+  clearInterval(liveTimer);
   resetMicButtons();
   $('mainApp').style.display = '';
   if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
@@ -1996,7 +2100,7 @@ function bphText(bph, auto) {
   return `${bph.toLocaleString()} BPH` + (auto ? ' (auto)' : '');
 }
 function bphMismatchText(bph, suggestion, auto) {
-  if (auto) return `Couldn't confirm the beat rate (best guess ${bph.toLocaleString()} BPH). The rate is still valid; if you know the beat rate, pick it for beat error and amplitude.`;
+  if (auto) return `Couldn't match this to any standard beat rate (closest ${bph.toLocaleString()} BPH), so treat the rate with caution. The signal may be faint, or a steady background noise.`;
   return `Beat pattern doesn't match ${bph.toLocaleString()} BPH` +
     (suggestion ? ` — looks like ${suggestion.toLocaleString()} BPH` : '') +
     '. The rate is still valid; beat error and amplitude need the right beat rate.';
@@ -2068,12 +2172,12 @@ function showLiveResult(result, bph, auto, suggestion, lift) {
     clearLiveValues();
     if (result) {
       $('statusText').textContent = auto
-        ? 'No clear tick signal yet — hold the caseback firmly against the mic.'
-        : 'No clear tick signal — check the beat rate setting and hold the caseback against the mic.';
+        ? 'No clear tick signal yet — rest the mic firmly on the watch.'
+        : 'No clear tick signal — check the beat rate setting and rest the mic firmly on the watch.';
       $('statusText').className = 'status';
     } else if (isRecording && recordedLen === 0 && performance.now() - recordStart > 2500) {
       if (audioCtx) audioCtx.resume().catch(() => {});
-      $('statusText').textContent = 'No audio is arriving from the microphone. Tap Stop, then Start Microphone again.';
+      $('statusText').textContent = 'No audio is arriving from the microphone. Stop, then start again.';
       $('statusText').className = 'status';
     } else if (isRecording) {
       const bufSec = recordedLen / Math.max(1, recordedSampleRate);
@@ -2090,7 +2194,7 @@ function showLiveResult(result, bph, auto, suggestion, lift) {
   liveTrace = { points: result.trace, interval: 3600 / bph };
 
   $('rateVal').textContent = fmtRate(rate);
-  $('rateVal').className = 'result-value ' + rateClass(rate) + (rateErr > 2 ? ' low-conf' : '');
+  $('rateVal').className = 'result-value ' + rateClass(rate) + (rateErr > 2 || (auto && !patternOk) ? ' low-conf' : '');
   $('rateUnit').textContent = `seconds / day · ±${rateErr.toFixed(1)}`;
   if (beatError === null) {
     $('beatErrVal').textContent = '--';
@@ -2123,7 +2227,6 @@ function showLiveResult(result, bph, auto, suggestion, lift) {
     amplitude: amplitude === null ? 'N/A' : Math.round(amplitude) + '° (lift angle ' + lift + '°)',
     avgInterval: (avgInterval * 1000).toFixed(3),
     beats, duration: duration.toFixed(1), bph, auto,
-    context: contextText(resultContext()),
     note: patternOk ? '' : bphMismatchText(bph, suggestion, auto)
   };
 }
@@ -2148,49 +2251,55 @@ function updateAutoInfo(bph) {
 }
 
 // --- File upload (supports multiple) ---
+// An offline context only decodes: unlike a normal one it needs no tap to
+// start, can't be left suspended, and doesn't count toward iOS's small limit
+// on open audio contexts.
+function decodeAudio(bytes) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = new Ctx(1, 1, 48000);
+  return new Promise((resolve, reject) => { // callbacks: older Safari returns no promise
+    const p = ctx.decodeAudioData(bytes, resolve, () => reject(new Error('This file could not be read as audio.')));
+    if (p && p.catch) p.catch(() => {});
+  });
+}
+
 async function processFiles(files) {
   const chosenBph = selectedBph(), auto = chosenBph === null;
   const liftAngle = getLiftAngle();
-  const ctx = resultContext();
+  const ctx = resultContext(), tip = $('tipText');
+  const req = { bph: chosenBph, lift: liftAngle, weights: null, lockedBph: null, wantHint: true };
+  tip.style.color = '';
 
   for (const file of files) {
-    $('tipText').style.color = '';
-    $('tipText').textContent = `Processing "${file.name}"...`;
-    const safeName = file.name.replace(/[<>&"']/g, '').replace(/\.[^.]+$/, '') || 'audio';
-    let bph = chosenBph || AUTO_BPH_ORDER[0];
-
+    tip.textContent = `Processing "${file.name}"...`;
+    const entry = { name: file.name.replace(/\.[^.]+$/, '') || 'audio', bph: chosenBph || AUTO_BPH_ORDER[0],
+                    auto, liftAngle, ...ctx, duration: 0, result: null, suggestion: null };
     try {
-      const arrayBuf = await file.arrayBuffer();
-      const ACtx = window.AudioContext || window.webkitAudioContext;
-      const decodeCtx = new ACtx();
-      if (decodeCtx.state === 'suspended') await decodeCtx.resume();
-      const audioBuf = await decodeCtx.decodeAudioData(arrayBuf);
-      decodeCtx.close().catch(()=>{});
-
-      const out = await tgRun(audioBuf.getChannelData(0), audioBuf.sampleRate,
-        { bph: chosenBph, lift: liftAngle, weights: null, lockedBph: null, wantHint: true });
-      if (out.bph) bph = out.bph;
-      resultsLog.push({ name: safeName, bph, auto, liftAngle, ...ctx, duration: audioBuf.duration,
-                        result: out.result, suggestion: out.suggestion || null });
+      const audio = await decodeAudio(await file.arrayBuffer());
+      let out = await tgRun(audio.getChannelData(0), audio.sampleRate, req);
+      // Some recorders leave one side of a stereo file empty
+      if (audio.numberOfChannels > 1 && !(out.result && out.result.ok)) {
+        const alt = await tgRun(audio.getChannelData(1), audio.sampleRate, req);
+        if (alt.result && (alt.result.ok || !out.result)) out = alt;
+      }
+      Object.assign(entry, { duration: audio.duration, result: out.result, suggestion: out.suggestion || null });
+      if (out.bph) entry.bph = out.bph;
     } catch (err) {
       console.error('File error:', err);
-      resultsLog.push({ name: safeName, bph, auto, liftAngle, ...ctx, duration: 0, result: null, error: err.message });
+      entry.error = err.message;
     }
+    resultsLog.push(entry);
+    renderLog(); // show each result as it's ready
   }
 
-  renderLog();
-  const count = files.length;
-  $('tipText').textContent = `Done — processed ${count} file${count > 1 ? 's' : ''}.`;
-
-  setTimeout(() => {
-    $('logCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 100);
+  tip.textContent = `Done — processed ${files.length} file${files.length > 1 ? 's' : ''}.`;
+  $('logCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function noResultText(entry) {
   return entry.result
-    ? `No clear tick signal in ${entry.duration.toFixed(1)}s — ` + (entry.auto ? 'hold the caseback firmly against the mic' : 'check the beat rate setting and hold the caseback against the mic')
-    : `Recording too short or silent (${entry.duration.toFixed(1)}s) — need at least ${TG.MIN_DURATION} seconds`;
+    ? `No clear tick signal in ${entry.duration.toFixed(1)}s — ` + (entry.auto ? 'rest the mic firmly on the watch' : 'check the beat rate setting and rest the mic firmly on the watch')
+    : `Recording too short or silent (${entry.duration.toFixed(1)}s) — need at least ${LIVE_MIN_SEC} seconds`;
 }
 
 // --- Render results log ---
@@ -2206,14 +2315,14 @@ function renderLog() {
     if (entry.error) {
       div.innerHTML = `
         <div class="result-entry-header">
-          <span class="result-entry-name">${entry.name}</span>
+          <span class="result-entry-name">${esc(entry.name)}</span>
           <span class="result-entry-rate bad">Error</span>
         </div>
         <div class="result-entry-details">${esc(entry.error)}</div>`;
     } else if (!entry.result || !entry.result.ok) {
       div.innerHTML = `
         <div class="result-entry-header">
-          <span class="result-entry-name">${entry.name}</span>
+          <span class="result-entry-name">${esc(entry.name)}</span>
           <span class="result-entry-rate" style="color:#6b7a99;">--</span>
         </div>
         <div class="result-entry-details">${noResultText(entry)}</div>`;
@@ -2226,7 +2335,7 @@ function renderLog() {
 
       div.innerHTML = `
         <div class="result-entry-header">
-          <span class="result-entry-name">${entry.name}</span>
+          <span class="result-entry-name">${esc(entry.name)}</span>
           <span class="result-entry-rate ${rateClass(r.rate)}">${fmtRate(r.rate)} s/d</span>
         </div>
         <div class="result-entry-details">
@@ -2396,7 +2505,8 @@ $('copyLiveBtn').addEventListener('click', function(e) {
     `${r.beats} beats over ${r.duration}s`,
     bphText(r.bph, r.auto)
   ];
-  if (r.context) lines.splice(1, 0, r.context);
+  const context = contextText(resultContext());
+  if (context) lines.splice(1, 0, context);
   if (r.note) lines.push(r.note);
   copyText(lines.join('\n'), this);
 });
@@ -2423,26 +2533,12 @@ function resetMic() {
   $('statusText').textContent = '';
   $('timingCard').style.display = 'none';
   $('resultsCard').style.display = 'none';
-  levelBar.style.width = '0%';
+  setLevel(0);
   updateAutoInfo(null);
+  $('tipText').style.color = '';
   $('tipText').innerHTML = defaultTip;
-
-  sizeCanvas(waveCanvas);
-  waveCtx.fillStyle = '#0d1220';
-  waveCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
-  sizeCanvas(dotCanvas);
-  dotCtx.fillStyle = '#0d1220';
-  dotCtx.fillRect(0, 0, dotCanvas.width, dotCanvas.height);
+  paintIdleWave();
 }
-
-// iOS audio unlock on first touch
-document.addEventListener('touchstart', function iosUnlock() {
-  const ACtx = window.AudioContext || window.webkitAudioContext;
-  if (ACtx) {
-    const ctx = new ACtx();
-    ctx.resume().then(() => ctx.close()).catch(()=>{});
-  }
-}, { once: true });
 
 // --- Visit counter ---
 // One anonymous page-view count per load, so the author can see how many
