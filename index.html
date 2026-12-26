@@ -166,11 +166,17 @@
     font-size: 16px;
     font-weight: 600;
   }
+  .btn-cancel { background: #2a1820; border-color: #8f4351; color: #ffb3bc; font-weight: 600; }
+  .btn-guide { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-guide::after { content: ''; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .btn-guide[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
   .btn-clear { background: transparent; border-color: transparent; color: var(--muted); }
   @media (hover: hover) {
     button:hover:not(:disabled) { background: #202a42; }
     .btn-quick:hover:not(:disabled) { background: #2b7ce6; }
-    .btn-clear:hover { color: var(--text); }
+    .btn-cancel:hover:not(:disabled) { background: #3a1f29; }
+    .btn-guide:hover:not(:disabled) { background: transparent; }
+    .btn-guide:hover, .btn-clear:hover { color: var(--text); }
   }
   button.recording, button.recording:hover:not(:disabled) { border-color: var(--bad); color: #ffb3bc; background: #35161e; }
   button.copied { border-color: var(--good); color: var(--good); }
@@ -330,7 +336,9 @@
     <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.caf" multiple>
   </div>
   <p class="message" id="message" role="status" hidden></p>
-  <figure class="howto" id="howto">
+  <button class="btn-guide" id="guideBtn" aria-controls="guide" aria-expanded="true" hidden></button>
+  <div id="guide">
+  <figure class="howto">
     <svg viewBox="0 16 300 134" role="img" aria-labelledby="howtoTitle">
       <title id="howtoTitle">A watch worn face up on the wrist, seen from above at an angle, with a phone standing upright on its bottom edge so the microphone rests on the watch crystal. An inset shows the phone's bottom edge with the mic hole beside the charging port.</title>
       <defs>
@@ -455,12 +463,13 @@
     </svg>
     <figcaption>Easiest way: wind the watch, wear it face up, and stand the phone on its bottom edge so the mic rests on the crystal. Keep both still.</figcaption>
   </figure>
-  <ul class="tips" id="tips">
+  <ul class="tips">
     <li><strong>Wind it fully first:</strong> a hand-wound watch until the crown stops, an automatic about 40 turns. Rate and amplitude drop as the mainspring runs down.</li>
     <li><strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Rest that edge on the crystal (as shown) or press it against the caseback, and keep still.</li>
     <li><strong>Measure 30 s</strong> records, stops and adds the result to the log. <strong>Start microphone</strong> keeps listening until you stop it.</li>
     <li><strong>Desktop:</strong> use a contact/piezo mic, since laptop mics can't pick up ticks. Use a quiet room.</li>
   </ul>
+  </div>
 </div>
 
 <!-- Live mic results + timing trace (shown once the mic has been started) -->
@@ -486,7 +495,7 @@
   <p class="status" id="statusText" role="status"></p>
   <div class="btn-row">
     <button id="copyLiveBtn" title="Copy these results as text." hidden>Copy results</button>
-    <button class="btn-clear" id="resetBtn" title="Stop and clear the live results and timing trace.">Reset</button>
+    <button class="btn-clear" id="resetBtn" title="Clear this reading from the screen. The results log is kept.">Clear</button>
   </div>
 </div>
 
@@ -793,6 +802,17 @@ function resultContext() {
 function contextText(c) {
   return [c.watch, c.position].filter(Boolean).join(' · ');
 }
+
+// The diagram and tips fold away once measuring starts and stay folded, with
+// a button to bring them back (which isn't needed before then)
+function showGuide(open) {
+  const btn = $('guideBtn');
+  $('guide').hidden = !open;
+  btn.hidden = false;
+  btn.textContent = open ? 'Hide instructions' : 'Show instructions';
+  btn.setAttribute('aria-expanded', open);
+}
+$('guideBtn').addEventListener('click', () => showGuide($('guide').hidden));
 
 // One line under the buttons: what's happening, or what went wrong
 function say(text, isError = false) {
@@ -1911,8 +1931,9 @@ async function startMic(quick = false) {
     quickRun = captureLogged = quick;
     btn.textContent = quick ? quickText(0) : 'Stop';
     btn.classList.add('recording');
+    showCancel(true);
     $('signal').hidden = false;
-    $('tips').hidden = true;
+    showGuide(false);
     sizeCanvas(waveCanvas);
     say(quick
       ? `Measuring for ${QUICK_SEC} seconds. Rest the mic on the watch and keep both still.`
@@ -1944,7 +1965,16 @@ async function startMic(quick = false) {
   }
 }
 
+// While recording, this abandons the run without logging it. Afterwards it only
+// tidies the screen: a new measurement starts fresh by itself.
+function showCancel(recording) {
+  resetBtn.textContent = recording ? 'Cancel' : 'Clear';
+  resetBtn.className = recording ? 'btn-cancel' : 'btn-clear';
+  resetBtn.title = recording ? 'Stop without adding anything to the results log.' : 'Clear this reading from the screen. The results log is kept.';
+}
+
 function resetMicButtons() {
+  showCancel(false);
   micBtn.textContent = 'Start microphone';
   quickBtn.textContent = `Measure ${QUICK_SEC} s`;
   for (const b of [micBtn, quickBtn]) { b.classList.remove('recording'); b.disabled = false; }
@@ -1960,8 +1990,6 @@ function stopMic(skipAnalysis) {
   resetMicButtons();
   $('mainApp').hidden = false;
   $('signal').hidden = true;
-  $('tips').hidden = false;
-  $('howto').hidden = false;
   if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
   if (scriptNode) {
     try { scriptNode.disconnect(); } catch(e){}
@@ -2196,7 +2224,6 @@ function showLiveResult(result, bph, auto, suggestion, lift, tick) {
   const { rate, rateErr, beatError, beatErrorShaky, amplitude, avgInterval, beats, duration, patternOk } = result;
   liveTrace = { points: result.trace, interval: 3600 / bph };
   $('timingCard').hidden = result.trace.length < 3;
-  if (isRecording) $('howto').hidden = true; // placed right: the reading matters more now
 
   if (bph === QUARTZ_BPH && patternOk) {
     const v = quartzView(result, resultContext().watch, tick, !captureLogged);
