@@ -168,8 +168,18 @@
   }
   .btn-cancel { background: #2a1820; border-color: #8f4351; color: #ffb3bc; font-weight: 600; }
   .btn-guide { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; background: transparent; border-color: transparent; color: var(--muted); }
-  .btn-guide::after { content: ''; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .btn-guide::after { content: ''; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.35s ease, margin-top 0.35s ease; }
   .btn-guide[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+  /* Slides open and shut: a grid row can animate to its content's own height.
+     Hidden visibility keeps the folded text away from screen readers. */
+  .guide { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.35s ease, opacity 0.35s ease, visibility 0.35s; }
+  .guide.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  .guide > div { min-height: 0; overflow: hidden; }
+  /* A short nudge at the start of each 5 s cycle, then a pause */
+  .btn-guide.nudge { animation: nudge-text 5s ease-in-out 1s 3; }
+  .btn-guide.nudge::after { animation: nudge-arrow 5s ease-in-out 1s 3; }
+  @keyframes nudge-text { 0%, 24%, 100% { color: var(--muted); } 6%, 18% { color: var(--text); } }
+  @keyframes nudge-arrow { 0%, 12%, 24%, 100% { transform: rotate(45deg); } 6%, 18% { transform: translateY(4px) rotate(45deg); } }
   .btn-clear { background: transparent; border-color: transparent; color: var(--muted); }
   @media (hover: hover) {
     button:hover:not(:disabled) { background: #202a42; }
@@ -242,7 +252,7 @@
     .btn-row button { font-size: 11px; padding: 8px 4px; }
     .result-entry-stats { font-size: 11px; }
   }
-  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -336,8 +346,8 @@
     <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.caf" multiple>
   </div>
   <p class="message" id="message" role="status" hidden></p>
-  <button class="btn-guide" id="guideBtn" aria-controls="guide" aria-expanded="true" hidden></button>
-  <div id="guide">
+  <button class="btn-guide" id="guideBtn" aria-controls="guide" aria-expanded="false">Show instructions</button>
+  <div class="guide" id="guide"><div>
   <figure class="howto">
     <svg viewBox="0 16 300 134" role="img" aria-labelledby="howtoTitle">
       <title id="howtoTitle">A watch worn face up on the wrist, seen from above at an angle, with a phone standing upright on its bottom edge so the microphone rests on the watch crystal. An inset shows the phone's bottom edge with the mic hole beside the charging port.</title>
@@ -469,7 +479,7 @@
     <li><strong>Measure 30 s</strong> records, stops and adds the result to the log. <strong>Start microphone</strong> keeps listening until you stop it.</li>
     <li><strong>Desktop:</strong> use a contact/piezo mic, since laptop mics can't pick up ticks. Use a quiet room.</li>
   </ul>
-  </div>
+  </div></div>
 </div>
 
 <!-- Live mic results + timing trace (shown once the mic has been started) -->
@@ -803,16 +813,37 @@ function contextText(c) {
   return [c.watch, c.position].filter(Boolean).join(' · ');
 }
 
-// The diagram and tips fold away once measuring starts and stay folded, with
-// a button to bring them back (which isn't needed before then)
+// The diagram and tips start folded, and fold again when measuring starts
 function showGuide(open) {
   const btn = $('guideBtn');
-  $('guide').hidden = !open;
-  btn.hidden = false;
+  $('guide').classList.toggle('open', open);
   btn.textContent = open ? 'Hide instructions' : 'Show instructions';
   btn.setAttribute('aria-expanded', open);
+  btn.classList.remove('nudge');
 }
-$('guideBtn').addEventListener('click', () => showGuide($('guide').hidden));
+$('guideBtn').addEventListener('click', () => showGuide(!$('guide').classList.contains('open')));
+
+// On someone's first visit the button nudges up to three times, starting when
+// it's on screen, to show it's there. Using it or starting a measurement ends
+// that, and it's remembered as soon as it begins, so it never runs again.
+(function nudgeGuide() {
+  const KEY = 'timegrapher.guideSeen', btn = $('guideBtn');
+  try { if (localStorage.getItem(KEY)) return; } catch (e) { return; } // can't remember: don't nag
+  const seen = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+  btn.addEventListener('click', seen, { once: true });
+  if (!window.IntersectionObserver) return;
+  const watch = new IntersectionObserver((entries) => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    watch.disconnect();
+    let used = false;
+    try { used = !!localStorage.getItem(KEY); } catch (e) {}
+    if (used || isRecording || isStartingMic) return;
+    seen();
+    btn.classList.add('nudge');
+  }, { threshold: 1 });
+  watch.observe(btn);
+  btn.addEventListener('animationend', () => btn.classList.remove('nudge'));
+})();
 
 // One line under the buttons: what's happening, or what went wrong
 function say(text, isError = false) {
