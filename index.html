@@ -11,402 +11,232 @@
 <title>Watch Timegrapher</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%230a0a0a' stroke='%234a9eff' stroke-width='6'/><circle cx='50' cy='50' r='3' fill='%234a9eff'/><line x1='50' y1='50' x2='28' y2='35' stroke='%234a9eff' stroke-width='4' stroke-linecap='round'/><line x1='50' y1='50' x2='78' y2='29' stroke='%2300c853' stroke-width='3' stroke-linecap='round'/><line x1='50' y1='50' x2='25' y2='78' stroke='%23ff1744' stroke-width='1.5' stroke-linecap='round'/></svg>">
 <style>
+  :root {
+    --bg: #090b11; --card: #10141f; --inset: #0b0e17; --line: #1f2637; --line-2: #34405c;
+    --text: #dbe1ee; --muted: #97a3bd; --accent: #4a9eff;
+    --good: #2fd07a; --warn: #ffb52e; --bad: #ff5468;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Roboto Mono', 'Courier New', monospace;
+  }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-  ::-webkit-scrollbar { height: 6px; width: 6px; }
-  ::-webkit-scrollbar-track { background: #0a0a0a; }
-  ::-webkit-scrollbar-thumb { background: #2a2a4a; border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #4a4a6a; }
-  * { scrollbar-width: thin; scrollbar-color: #2a2a4a #0a0a0a; }
+  [hidden] { display: none !important; }
+  * { scrollbar-width: thin; scrollbar-color: #2a3350 var(--bg); }
 
   body {
-    font-family: 'Consolas', 'SF Mono', 'Courier New', monospace;
-    background: #0a0a0a;
-    color: #d0d0d0;
+    font-family: var(--mono);
+    background: var(--bg);
+    color: var(--text);
     font-size: 13px;
+    line-height: 1.5;
     min-height: 100vh;
-    min-height: -webkit-fill-available;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    min-height: 100dvh;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
   }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* --- Header bar --- */
+  /* --- Header --- */
   .header {
-    width: 100%;
+    padding: max(10px, env(safe-area-inset-top)) 16px 10px;
     background: #1a1a2e;
     border-bottom: 1px solid #333;
-    padding: 10px 16px;
     display: flex;
     align-items: center;
     gap: 12px;
   }
-  .header-title {
-    font-size: 14px;
-    font-weight: bold;
-    color: #e0e0e0;
-    letter-spacing: 0.5px;
-  }
-  .header-accent {
-    color: #4a9eff;
-    font-size: 11px;
-    opacity: 0.7;
-  }
+  .header h1 { font-size: 14px; line-height: normal; color: #e0e0e0; letter-spacing: 0.5px; }
+  .header p { color: #4a9eff; font-size: 11px; line-height: normal; opacity: 0.7; }
 
   /* --- Open in browser overlay --- */
   .webview-overlay {
     position: fixed;
     inset: 0;
     z-index: 1000;
-    background: #0a0a0a;
-    color: #d0d0d0;
-    padding: 40px 24px;
+    background: var(--bg);
     padding: max(40px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    font-family: 'Consolas', 'SF Mono', 'Courier New', monospace;
   }
   .webview-overlay.hidden { display: none; }
-  .webview-overlay h1 {
-    font-size: 16px;
-    margin-bottom: 16px;
-    color: #ff6644;
-    font-weight: bold;
-  }
-  .webview-overlay p {
-    font-size: 13px;
-    line-height: 1.7;
-    max-width: 340px;
-    color: #888;
-    margin-bottom: 12px;
-  }
-  .webview-overlay .steps {
-    text-align: left;
-    max-width: 340px;
-    margin: 16px 0;
-  }
-  .webview-overlay .steps .step {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 16px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: #ccc;
-  }
+  .webview-overlay h1 { font-size: 18px; margin-bottom: 14px; }
+  .webview-overlay p { max-width: 340px; line-height: 1.7; color: var(--muted); margin-bottom: 12px; }
+  .webview-overlay .steps { text-align: left; max-width: 340px; margin: 12px 0; }
+  .webview-overlay .steps .step { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
   .webview-overlay .steps .step-num {
     flex-shrink: 0;
     width: 22px;
     height: 22px;
-    background: #4a9eff;
-    color: #000;
-    border-radius: 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: var(--accent);
+    color: #04101f;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 22px;
     font-weight: 700;
     font-size: 11px;
   }
 
-  /* --- Main content --- */
+  /* --- Layout --- */
   .main {
-    width: 100%;
     max-width: 560px;
-    padding: 12px 16px;
-    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    margin: 0 auto;
+    padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
-
   .card {
-    background: #111;
-    border: 1px solid #222;
-    border-radius: 4px;
-    padding: 14px 16px;
-    width: 100%;
-    margin-bottom: 10px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
   }
+  .card h2 { font-size: 13px; margin-bottom: 12px; display: flex; align-items: baseline; gap: 12px; }
+  .card h2 .legend { font-size: 11px; font-weight: normal; color: var(--muted); }
+  .hint, .setting-note { font-size: 11px; color: var(--muted); }
 
-  .card h2 {
-    font-size: 10px;
-    color: #888;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: 10px;
-    font-weight: normal;
-  }
-  .card h2 .legend { text-transform: none; letter-spacing: 0; margin-left: 6px; }
-
-  label {
-    display: block;
-    color: #777;
-    font-size: 11px;
-    text-transform: uppercase;
-    margin-bottom: 4px;
-  }
+  /* --- Settings --- */
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+  .hint, .setting-note { margin-top: 5px; }
 
   select {
     width: 100%;
-    padding: 6px 8px;
-    background: #0d0d1a;
-    border: 1px solid #333;
-    border-radius: 2px;
-    color: #e0e0e0;
-    font-family: inherit;
-    font-size: 13px;
-    margin-bottom: 10px;
+    min-height: 40px;
+    padding: 8px 32px 8px 12px;
+    background: var(--inset) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 5 5-5' stroke='%2397a3bd' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    color: var(--text);
+    font: inherit;
+    text-overflow: ellipsis;
     appearance: none;
     -webkit-appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-    padding-right: 28px;
     cursor: pointer;
   }
-  select:focus { border-color: #4a9eff; outline: none; }
 
+  .range-row { display: flex; align-items: center; gap: 12px; }
+  .range-val { color: var(--text); min-width: 44px; text-align: right; border-radius: 3px; }
   input[type="range"] {
-    width: 100%;
-    margin-bottom: 8px;
-    height: 28px;
+    flex: 1;
+    min-width: 0;
+    height: 30px;
     background: transparent;
-    -webkit-appearance: none;
     appearance: none;
-  }
-  input[type="range"]::-webkit-slider-runnable-track {
-    height: 4px;
-    background: #2a2a4a;
-    border-radius: 2px;
-  }
-  input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    background: #4a9eff;
-    border-radius: 50%;
-    border: none;
-    margin-top: -6px;
     cursor: pointer;
   }
-  input[type="range"]::-moz-range-track {
-    height: 4px;
-    background: #2a2a4a;
-    border-radius: 2px;
-    border: none;
-  }
-  input[type="range"]::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    background: #4a9eff;
-    border-radius: 50%;
-    border: none;
-    cursor: pointer;
-  }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #2a3350; border-radius: 2px; }
+  input[type="range"]::-moz-range-track { height: 4px; background: #2a3350; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; background: var(--accent); border-radius: 50%; }
+  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; background: var(--accent); border: none; border-radius: 50%; }
+  input[type="file"] { display: none; }
 
-  .range-row { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
-  .range-row input { flex: 1; margin-bottom: 0; }
-  .range-val { color: #4a9eff; font-size: 12px; min-width: 28px; text-align: right; }
   .flash { animation: flash 0.9s ease-out; }
   @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px #4a9eff66; } 100% { box-shadow: 0 0 0 3px transparent; } }
 
-  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-
+  /* --- Buttons --- */
+  .btn-row { display: flex; gap: 8px; }
   button {
     flex: 1;
-    min-width: 100px;
-    min-height: 36px;
-    padding: 8px 14px;
-    border: 1px solid #444;
-    border-radius: 2px;
-    font-family: inherit;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    background: #171e30;
+    color: var(--text);
+    font: inherit;
     font-size: 12px;
-    font-weight: normal;
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background 0.15s, border-color 0.15s;
     -webkit-appearance: none;
     touch-action: manipulation;
-    background: #1e1e3a;
-    color: #ccc;
   }
-  button:hover { background: #2a2a50; }
-
-  .btn-mic { border-color: #4a9eff; color: #6af; background: #1a2a4a; }
-  .btn-mic:hover { background: #253560; }
-  .btn-mic:active { filter: brightness(0.85); }
-  .btn-mic.recording { border-color: #e55; color: #e55; background: #3a1a1a; animation: pulse 1.5s infinite; }
-  .btn-quick { display: block; width: 100%; min-height: 48px; margin-bottom: 8px; font-size: 16px; letter-spacing: 0.02em; }
-  .btn-quick.recording { border-color: #e55; color: #e55; background: #3a1a1a; }
+  button:active { filter: brightness(0.85); }
   button:disabled { opacity: 0.4; cursor: default; }
-  .btn-file { border-color: #555; color: #aaa; }
-  .btn-file:hover { background: #252540; color: #ddd; }
-  .btn-copy { border-color: #2a6; color: #3c8; font-size: 11px; min-height: 32px; padding: 6px 12px; }
-  .btn-copy:hover { background: #1a3a2a; }
-  .btn-copy.copied { background: #2a6; color: #000; border-color: #2a6; }
-  .btn-clear { border: none; background: transparent; color: #8a8a8a; font-size: 11px; min-height: 32px; padding: 6px 12px; min-width: 60px; }
-  .btn-clear:hover { color: #e55; background: transparent; }
-
-  @keyframes pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(238, 85, 85, 0.3); }
-    50% { box-shadow: 0 0 0 6px rgba(238, 85, 85, 0); }
-  }
-
-  input[type="file"] { display: none; }
-
-  .viz {
+  .btn-quick {
+    display: block;
     width: 100%;
-    height: 80px;
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 2px;
-    margin-bottom: 10px;
-    overflow: hidden;
+    min-height: 52px;
+    margin-bottom: 8px;
+    border-color: transparent;
+    background: #1f6fd6;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
   }
-
-  .viz canvas { width: 100%; height: 100%; display: block; }
-
-  .results-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .btn-clear { background: transparent; border-color: transparent; color: var(--muted); }
+  @media (hover: hover) {
+    button:hover:not(:disabled) { background: #202a42; }
+    .btn-quick:hover:not(:disabled) { background: #2b7ce6; }
+    .btn-clear:hover { color: var(--text); }
   }
+  button.recording, button.recording:hover:not(:disabled) { border-color: var(--bad); color: #ffb3bc; background: #35161e; }
+  button.copied { border-color: var(--good); color: var(--good); }
 
-  .result-box {
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 2px;
-    padding: 10px;
-    text-align: center;
-  }
+  /* --- Signal, shown while recording --- */
+  .level-meter { height: 4px; background: #1c2438; border-radius: 2px; margin-bottom: 8px; overflow: hidden; }
+  .level-meter-bar { height: 100%; background: var(--accent); border-radius: 2px; transform: scaleX(0); transform-origin: left; }
+  .viz, .trace { background: #0d1220; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .viz { height: 80px; margin-bottom: 10px; }
+  .trace { height: 120px; }
+  canvas { display: block; width: 100%; height: 100%; }
 
-  .result-box.wide { grid-column: 1 / -1; }
+  .message { text-align: center; font-size: 12px; margin-top: 10px; }
+  .message.error { color: var(--bad); }
 
-  .result-label { font-size: 10px; color: #8a8a8a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
-  .result-value { font-size: 20px; font-weight: bold; color: #4a9eff; }
-  .result-value.good { color: #00c853; }
-  .result-value.warn { color: #ffab00; }
-  .result-value.bad { color: #ff1744; }
-  .result-value.low-conf { opacity: 0.5; }
-  .result-unit { font-size: 10px; color: #8a8a8a; }
-
-  .tick-dot-strip {
-    width: 100%;
-    height: 90px;
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 2px;
-    margin-bottom: 10px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .tick-dot-strip canvas { width: 100%; height: 100%; display: block; }
-
-  .status { text-align: center; color: #999; font-size: 11px; margin-top: 6px; }
-  .status.active { color: #4a9eff; }
-
-  .tip {
-    text-align: center;
-    color: #8a8a8a;
-    font-size: 11px;
-    margin-top: 8px;
-    line-height: 1.6;
-  }
+  .tips { list-style: none; margin-top: 12px; color: var(--muted); font-size: 12px; }
+  .tips li { padding: 7px 0; border-top: 1px solid var(--line); }
+  .tips li:first-child { border-top: none; }
+  .tips strong { color: var(--text); font-weight: 600; }
 
   /* "How to hold it" diagram */
-  .howto { margin: 12px auto 0; padding: 8px 8px 4px; max-width: 330px; background: linear-gradient(180deg, #111a2e, #0d1220); border: 1px solid #1e2a42; border-radius: 4px; }
+  .howto { margin: 12px auto 0; padding: 8px 8px 4px; max-width: 330px; background: linear-gradient(180deg, #111a2e, #0d1220); border: 1px solid #1e2a42; border-radius: 6px; }
   .howto svg { display: block; width: 100%; height: auto; }
   .howto .ht-label { fill: #a3aec6; font-size: 9px; font-family: inherit; }
   .howto .ht-lead { fill: none; stroke: #5b6b8c; stroke-width: 0.7; }
   .howto .ht-dot { fill: #8a9abb; }
   .howto figcaption { text-align: center; color: #a3aec6; font-size: 11px; line-height: 1.5; margin: 6px 2px 2px; }
 
-  .level-meter {
-    width: 100%;
-    height: 4px;
-    background: #1a1a2e;
-    border-radius: 2px;
-    margin-bottom: 10px;
-    overflow: hidden;
-  }
-  .level-meter-bar {
-    height: 100%;
-    transform: scaleX(0);
-    transform-origin: left;
-    background: #4a9eff;
-    border-radius: 2px;
-  }
-
-  .threshold-info {
-    font-size: 10px;
-    color: #858585;
-    text-align: center;
-    margin-bottom: 6px;
-  }
-  .setting-note {
-    font-size: 11px;
-    color: #8593b3;
-    margin: -6px 0 10px;
-    line-height: 1.4;
-  }
+  /* --- Results --- */
+  .results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .result-box { background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 10px; text-align: center; }
+  .result-box.wide { grid-column: 1 / -1; padding: 12px 10px; }
+  .result-label, .result-unit { font-size: 11px; color: var(--muted); }
+  .result-value { font-size: 24px; font-weight: bold; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .wide .result-value { font-size: 42px; line-height: 1.15; }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .low-conf { opacity: 0.5; }
+  .status { text-align: center; color: var(--muted); font-size: 11px; margin: 8px 0 10px; }
 
   /* --- Results log --- */
-  .result-entry {
-    background: #0a0a0a;
-    border: 1px solid #222;
-    border-radius: 2px;
-    padding: 10px 12px;
-    margin-bottom: 6px;
-    transition: border-color 0.15s;
-  }
-  .result-entry:hover { border-color: #333; }
-  .result-entry-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 4px;
-  }
-  .result-entry-name {
-    font-weight: bold;
-    font-size: 13px;
-    color: #e0e0e0;
-    overflow-wrap: anywhere;
-  }
-  .result-entry-rate {
-    flex-shrink: 0;
-    margin-left: 10px;
-    font-size: 16px;
-    font-weight: bold;
-  }
-  .result-entry-rate.good { color: #00c853; }
-  .result-entry-rate.warn { color: #ffab00; }
-  .result-entry-rate.bad { color: #ff1744; }
-  .result-entry-details {
-    font-size: 11px;
-    color: #909090;
-    line-height: 1.6;
-  }
-  .result-entry-note {
-    font-size: 10px;
-    color: #8a8a8a;
-    font-style: italic;
-    margin-top: 3px;
-  }
-
+  .result-entry { background: var(--inset); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .result-entry-header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .result-entry-name { font-weight: bold; overflow-wrap: anywhere; }
+  .result-entry-rate { flex-shrink: 0; font-size: 16px; font-weight: bold; font-variant-numeric: tabular-nums; }
+  .result-entry-context, .result-entry-details, .result-entry-note { font-size: 11px; color: var(--muted); }
+  .result-entry-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 2px 10px; margin: 8px 0 6px; font-size: 12px; }
+  .result-entry-stats dt { font-size: 11px; color: var(--muted); grid-row: 1; }
+  .result-entry-stats dd { grid-row: 2; }
+  .result-entry-note { margin-top: 4px; }
+  .log-summary { margin: 2px 0 12px; font-size: 12px; }
+  .log-summary p + p { margin-top: 4px; }
 
   @media (max-width: 400px) {
-    .card { padding: 10px 12px; }
+    .card { padding: 12px; }
+    .btn-quick { font-size: 15px; }
     /* the diagram scales down with the screen; keep its labels readable */
-    .howto .ht-label { font-size: 11px; }
+    .howto .ht-label { font-size: 10.5px; }
   }
   @media (max-width: 360px) {
-    .btn-quick { font-size: 13px; }
-    .btn-row button { font-size: 11px; padding: 8px 8px; }
+    .btn-quick { font-size: 14px; padding: 8px 4px; }
+    .btn-row button { font-size: 11px; padding: 8px 4px; }
+    .result-entry-stats { font-size: 11px; }
   }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -429,23 +259,26 @@
   </div>
 </div>
 
-<div class="header">
-  <span class="header-title">WATCH TIMEGRAPHER</span>
-  <span class="header-accent">// mechanical watch accuracy</span>
-</div>
+<header class="header">
+  <h1>WATCH TIMEGRAPHER</h1>
+  <p>// mechanical watch accuracy</p>
+</header>
 
-<div class="main">
+<main class="main">
 
 <!-- Settings -->
 <div class="card" id="mainApp">
   <h2>Settings</h2>
+  <div class="field">
   <label for="watchPreset">Watch</label>
   <select id="watchPreset" title="Pick your watch or movement to fill in its beat rate and lift angle. Choose Other / custom to set them yourself.">
     <option value="custom">Other / custom — set below</option>
   </select>
-  <div class="setting-note" id="watchNote" style="display:none;"></div>
+  <div class="setting-note" id="watchNote" hidden></div>
+  </div>
 
-  <label for="bph">Beat Rate (BPH)</label>
+  <div class="field">
+  <label for="bph">Beat rate</label>
   <select id="bph" title="Beats per hour of the movement. Auto-detect tries every standard rate and keeps the one that fits; pick one yourself if you know it.">
     <option value="auto" selected>Auto-detect</option>
     <option value="18000">18,000 bph (2.5 Hz)</option>
@@ -454,16 +287,21 @@
     <option value="25200">25,200 bph (3.5 Hz)</option>
     <option value="28800">28,800 bph (4 Hz)</option>
     <option value="36000">36,000 bph (5 Hz)</option>
+    <option value="3600">Quartz (1 tick per second)</option>
   </select>
-  <div class="setting-note" id="bphAutoInfo" style="display:none;"></div>
+  <div class="setting-note" id="bphAutoInfo" hidden></div>
+  </div>
 
-  <label for="liftAngle">Lift Angle</label>
+  <div class="field" id="liftField">
+  <label for="liftAngle">Lift angle</label>
   <div class="range-row">
     <input type="range" id="liftAngle" min="30" max="70" step="0.5" value="52" title="The movement&#x27;s lift angle, used only to work out amplitude. A wrong value shifts amplitude by about 6° per degree; it does not affect rate or beat error.">
     <span class="range-val" id="liftVal">52°</span>
   </div>
-  <div class="threshold-info">Used for amplitude only. Most movements are 50–52°; look up your caliber.</div>
+  <div class="hint">Used for amplitude only. Most movements are 50–52°; look up your caliber.</div>
+  </div>
 
+  <div class="field" id="positionField">
   <label for="position">Position</label>
   <select id="position" title="Which way the watch faces while measuring. Rate changes with position; it is saved with each result so you can compare.">
     <option value="">Not noted</option>
@@ -474,22 +312,25 @@
     <option>Crown left</option>
     <option>Crown right</option>
   </select>
-  <div class="threshold-info">Rate changes with position. Record the same watch in a few positions to compare.</div>
+  <div class="hint">Rate changes with position. Pick your watch above and measure it in a few positions to get its average.</div>
+  </div>
 </div>
 
 <!-- Controls -->
 <div class="card">
-  <h2>Input</h2>
-  <label>Signal Level</label>
+  <h2>Measure</h2>
+  <div id="signal" hidden>
   <div class="level-meter" title="Microphone level, in decibels. A ticking watch usually sits well below full scale."><div class="level-meter-bar" id="levelBar"></div></div>
   <div class="viz" title="Live waveform, zoomed to the signal (the zoom label shows how much). Ticks show as sharp spikes."><canvas id="waveCanvas"></canvas></div>
-  <button class="btn-mic btn-quick" id="quickBtn" title="Record for 30 seconds, then stop and add the result to the Results Log. Tap again to stop early.">Measure 30 s</button>
+  </div>
+  <button class="btn-quick" id="quickBtn" title="Record for 30 seconds, then stop and add the result to the results log. Tap again to stop early.">Measure 30 s</button>
   <div class="btn-row">
-    <button class="btn-mic" id="micBtn" title="Keep listening and updating the results until you tap Stop.">Start Microphone</button>
-    <button class="btn-file" id="fileBtn" title="Analyse recordings of your watch ticking (voice memos etc.). Select several files to compare.">Upload Audio</button>
+    <button id="micBtn" title="Keep listening and updating the results until you tap Stop.">Start microphone</button>
+    <button id="fileBtn" title="Analyse recordings of your watch ticking (voice memos etc.). Select several files to compare.">Upload audio</button>
     <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.caf" multiple>
   </div>
-  <figure class="howto">
+  <p class="message" id="message" role="status" hidden></p>
+  <figure class="howto" id="howto">
     <svg viewBox="0 16 300 134" role="img" aria-labelledby="howtoTitle">
       <title id="howtoTitle">A watch worn face up on the wrist, seen from above at an angle, with a phone standing upright on its bottom edge so the microphone rests on the watch crystal. An inset shows the phone's bottom edge with the mic hole beside the charging port.</title>
       <defs>
@@ -614,25 +455,25 @@
     </svg>
     <figcaption>Easiest way: wind the watch, wear it face up, and stand the phone on its bottom edge so the mic rests on the crystal. Keep both still.</figcaption>
   </figure>
-  <p class="tip" id="tipText">
-    <strong>Wind it fully first:</strong> a hand-wound watch until the crown stops, an automatic about 40 turns. Rate and amplitude drop as the mainspring runs down.<br>
-    <strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Rest that edge on the crystal (as shown) or press it against the caseback, and keep still.<br>
-    <strong>Measure 30 s</strong> records, stops and adds the result to the log. <strong>Start Microphone</strong> keeps listening until you stop it.<br>
-    <strong>Desktop:</strong> use a contact/piezo mic — laptop mics can't pick up ticks. Use a quiet room.
-  </p>
+  <ul class="tips" id="tips">
+    <li><strong>Wind it fully first:</strong> a hand-wound watch until the crown stops, an automatic about 40 turns. Rate and amplitude drop as the mainspring runs down.</li>
+    <li><strong>iPhone:</strong> the mic is the small hole on the bottom edge, beside the charging port. Rest that edge on the crystal (as shown) or press it against the caseback, and keep still.</li>
+    <li><strong>Measure 30 s</strong> records, stops and adds the result to the log. <strong>Start microphone</strong> keeps listening until you stop it.</li>
+    <li><strong>Desktop:</strong> use a contact/piezo mic, since laptop mics can't pick up ticks. Use a quiet room.</li>
+  </ul>
 </div>
 
 <!-- Live mic results + timing trace (shown once the mic has been started) -->
-<div class="card" id="resultsCard" style="display:none;">
+<div class="card" id="resultsCard" hidden>
   <h2>Results</h2>
   <div class="results-grid">
     <div title="Seconds gained (+) or lost (−) per day, with the measurement uncertainty. Within ±5 s/d is very good; most mechanical watches are within ±15." class="result-box wide">
-      <div class="result-label">Rate</div>
+      <div class="result-label" id="rateLabel">Rate</div>
       <div class="result-value" id="rateVal">--</div>
       <div class="result-unit" id="rateUnit">seconds / day</div>
     </div>
     <div title="How unevenly the tick and tock are spaced, in milliseconds. Under 0.5 ms is good; over 1 ms usually needs a watchmaker. Dimmed when uncertain." class="result-box">
-      <div class="result-label">Beat Error</div>
+      <div class="result-label">Beat error</div>
       <div class="result-value" id="beatErrVal">--</div>
       <div class="result-unit">ms</div>
     </div>
@@ -643,28 +484,29 @@
     </div>
   </div>
   <p class="status" id="statusText" role="status"></p>
-  <div class="btn-row" style="margin-top:10px; justify-content:center;">
-    <button class="btn-copy" id="copyLiveBtn" title="Copy these results as text." style="display:none;">Copy Results</button>
+  <div class="btn-row">
+    <button id="copyLiveBtn" title="Copy these results as text." hidden>Copy results</button>
     <button class="btn-clear" id="resetBtn" title="Stop and clear the live results and timing trace.">Reset</button>
   </div>
 </div>
 
-<div class="card" id="timingCard" style="display:none;">
-  <h2>Timing Trace <span class="legend"><span style="color:#00d4ff;">&#9679;</span> tick <span style="color:#ffab00;">&#9679;</span> tock</span></h2>
-  <div class="tick-dot-strip" title="One dot per beat. A line rising left to right means the watch is gaining, falling means losing; the gap between the tick and tock lines is the beat error."><canvas id="dotCanvas"></canvas></div>
+<div class="card" id="timingCard" hidden>
+  <h2>Timing trace <span class="legend"><span style="color:#00d4ff;">&#9679;</span> tick <span style="color:#ffab00;">&#9679;</span> tock</span></h2>
+  <div class="trace" title="One dot per beat. A line rising left to right means the watch is gaining, falling means losing; the gap between the tick and tock lines is the beat error."><canvas id="dotCanvas"></canvas></div>
 </div>
 
 <!-- Results log (file uploads accumulate here) -->
-<div class="card" id="logCard" style="display:none;">
-  <h2>Results Log</h2>
+<div class="card" id="logCard" hidden>
+  <h2>Results log</h2>
   <div id="logEntries"></div>
-  <div class="btn-row" style="margin-top:10px; justify-content:center;">
-    <button class="btn-copy" id="copyBtn" title="Copy every logged result as text.">Copy Results</button>
-    <button class="btn-clear" id="clearLogBtn" title="Remove all entries from the Results Log.">Clear</button>
+  <div class="log-summary" id="logSummary" hidden></div>
+  <div class="btn-row">
+    <button id="copyBtn" title="Copy every logged result as text.">Copy results</button>
+    <button class="btn-clear" id="clearLogBtn" title="Remove every entry from the results log. Asks for a second tap.">Clear</button>
   </div>
 </div>
 
-</div><!-- /.main -->
+</main>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -729,6 +571,9 @@ let isRecording = false;
 const ANALYSER_SIZE = 4096;
 const LIVE_WINDOW_SEC = 30; // live results cover the most recent 30 s
 const LIVE_MIN_SEC = 5;
+const QUARTZ_BPH = 3600;    // a quartz watch steps once a second...
+const QUARTZ_MIN_SEC = 9;   // ...so it takes longer to hear enough ticks
+const minSeconds = () => selectedBph() === QUARTZ_BPH ? QUARTZ_MIN_SEC : LIVE_MIN_SEC;
 // "Measure 30 s": long enough for a rate to about ±0.3 s/d on a phone, and
 // the same span the live results cover
 const QUICK_SEC = 30;
@@ -746,6 +591,7 @@ let liveAutoBph = null;  // beat rate Auto-detect settled on this session
 let liveAutoMiss = 0;    // consecutive updates where that rate stopped fitting
 let recordStart = 0;    // performance.now() when the mic started
 let quickRun = false;   // a timed "Measure 30 s" run is in progress
+let captureLogged = false; // the current capture came from one, so it goes in the log
 let liveLast = null;    // the latest live result, for logging a timed run
 
 // Results log for file uploads
@@ -765,6 +611,7 @@ const dotCanvas = $('dotCanvas');
 const dotCtx = dotCanvas.getContext('2d');
 const resetBtn = $('resetBtn');
 const levelBar = $('levelBar');
+const CANVAS_FONT = getComputedStyle(document.body).fontFamily;
 
 function updateLiftDisplay() {
   liftValEl.textContent = liftSlider.value + '°';
@@ -843,6 +690,10 @@ const WATCH_PRESETS = [
     { id: 'eta-6497', name: 'Pocket-watch-size hand-wound', cal: 'ETA / Unitas 6497', short: 'Unitas 6497', bph: 18000, lift: 44 },
     { id: 'miyota-9015', name: 'Microbrands', cal: 'Miyota 9015', short: 'Miyota 9015', bph: 28800, lift: 51 },
     { id: 'miyota-8215', name: 'Budget automatics', cal: 'Miyota 8215', short: 'Miyota 8215', bph: 21600, lift: 49 }
+  ]],
+  ['Quartz', [ // two, so a second watch's readings are never compared with the first's
+    { id: 'quartz-1', name: 'Quartz watch', cal: 'one tick per second', short: 'Quartz watch', bph: 3600, lift: null },
+    { id: 'quartz-2', name: 'Second quartz watch', cal: 'tracked separately', short: 'Second quartz watch', bph: 3600, lift: null }
   ]]
 ];
 const PRESET_BY_ID = {};
@@ -860,17 +711,24 @@ for (const [brand, items] of WATCH_PRESETS) {
   }
   watchSelect.appendChild(g);
 }
+// Neither lift angle nor position matters to a quartz watch
+function showBalanceFields() { $('liftField').hidden = $('positionField').hidden = selectedBph() === QUARTZ_BPH; }
 const currentPreset = () => PRESET_BY_ID[watchSelect.value] || null;
 
 function updateWatchNote() {
+  showBalanceFields();
   const p = currentPreset(), el = $('watchNote');
-  if (!p) { el.style.display = 'none'; return; }
+  el.hidden = !p;
+  if (!p) return;
+  if (p.bph === QUARTZ_BPH) {
+    el.textContent = 'Tap Measure 30 s now and again 4 to 12 hours later, without setting the watch in between. Its rate comes from comparing the ticks with your phone\u2019s time.';
+    return;
+  }
   const lift = p.lift === null
     ? 'no published lift angle, so amplitude uses 52° and is approximate'
     : `lift angle ${p.lift}°` + (p.liftNote ? ` (${p.liftNote})` : '');
   el.textContent = `${p.cal}: ${p.bph.toLocaleString()} bph, ${lift}.` +
     (p.coaxial ? ' Co-axial escapements sound different from a lever, so treat amplitude as approximate.' : '');
-  el.style.display = '';
 }
 function applyPreset() {
   const p = currentPreset();
@@ -922,7 +780,7 @@ function loadSettings() {
 loadSettings();
 
 watchSelect.addEventListener('change', () => { applyPreset(); saveSettings(); });
-bphSelect.addEventListener('change', () => { presetStillMatches(); saveSettings(); updateAutoInfo(null); });
+bphSelect.addEventListener('change', () => { presetStillMatches(); showBalanceFields(); saveSettings(); updateAutoInfo(null); });
 liftSlider.addEventListener('input', presetStillMatches);
 liftSlider.addEventListener('change', saveSettings);
 posSelect.addEventListener('change', saveSettings);
@@ -930,10 +788,18 @@ posSelect.addEventListener('change', saveSettings);
 // What to record with each result: the watch (if a preset) and position
 function resultContext() {
   const p = currentPreset();
-  return { watch: p ? p.short : '', position: posSelect.value };
+  return { watch: p ? p.short : '', position: selectedBph() === QUARTZ_BPH ? '' : posSelect.value };
 }
 function contextText(c) {
   return [c.watch, c.position].filter(Boolean).join(' · ');
+}
+
+// One line under the buttons: what's happening, or what went wrong
+function say(text, isError = false) {
+  const el = $('message');
+  el.textContent = text;
+  el.hidden = !text;
+  el.classList.toggle('error', isError);
 }
 
 // --- Canvas sizing ---
@@ -944,17 +810,8 @@ function sizeCanvas(canvas) {
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
 }
-function paintIdleWave() {
-  sizeCanvas(waveCanvas);
-  waveCtx.fillStyle = '#0d1220';
-  waveCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
-}
 // Phones fire resize whenever the address bar slides away, recording or not
-window.addEventListener('resize', () => {
-  if (isRecording) sizeCanvas(waveCanvas); else paintIdleWave();
-  drawTrace();
-});
-paintIdleWave();
+window.addEventListener('resize', () => { sizeCanvas(waveCanvas); drawTrace(); });
 
 // Selected beat rate, or null for Auto-detect
 function selectedBph() {
@@ -1014,8 +871,8 @@ function processAndDraw() {
     waveCtx.lineTo(x, mid - lo * gain + 1);
   }
   waveCtx.stroke();
-  waveCtx.fillStyle = '#4a5a7a';
-  waveCtx.font = `${10 * devicePixelRatio}px sans-serif`;
+  waveCtx.fillStyle = '#97a3bd';
+  waveCtx.font = `${10 * devicePixelRatio}px ${CANVAS_FONT}`;
   waveCtx.textAlign = 'right';
   waveCtx.fillText(`zoom ×${Math.round(1 / wavePeak)}`, w - 4 * devicePixelRatio, 12 * devicePixelRatio);
 
@@ -1039,8 +896,8 @@ function liveTick() {
     if (got >= QUICK_SEC) { finishQuick(); return; }
     quickBtn.textContent = quickText(got);
   }
-  if (now - lastResultsUpdate >= 3000 || (firstPassDue && got >= LIVE_MIN_SEC)) {
-    if (got >= LIVE_MIN_SEC) firstPassDue = false;
+  if (now - lastResultsUpdate >= 3000 || (firstPassDue && got >= minSeconds())) {
+    if (got >= minSeconds()) firstPassDue = false;
     lastResultsUpdate = now;
     updateLiveResults(); // runs in the background; skipped while one is running
   }
@@ -1540,7 +1397,24 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     if (a <= eighth) { if (v > mIn) mIn = v; }
     else if (a < half - eighth && v > mOut) mOut = v;
   }
-  const patternOk = z2max >= 5 && mOut < Math.max(8, 0.1 * mIn);
+  // Quartz: one tick a second and nothing between. A mechanical watch folded
+  // at this rate shows 10 to 20 equal clusters, which sit in the noise when
+  // it's faint, so compare a few milliseconds at a time rather than bins.
+  const quartz = beatInterval > 0.9;
+  const tickAlone = () => {
+    const w = 12, sm = new Float64Array(nb);
+    let s = 0;
+    for (let b = 0; b < w; b++) s += med[b];
+    for (let b = 0; b < nb; b++) { sm[b] = s; s += med[(b + w) % nb] - med[b]; }
+    const base = tgMedian(sm);
+    let one = 0, two = 0, rest = 0;
+    for (let b = 0; b < nb; b++) {
+      const j = (((b - m1) % nb) + nb) % nb, a = Math.min(j, nb - j), v = sm[b] - base;
+      if (a <= eighth) one = Math.max(one, v); else if (a >= half - eighth) two = Math.max(two, v); else rest = Math.max(rest, v);
+    }
+    return rest < 0.4 * Math.min(one, two);
+  };
+  const patternOk = z2max >= 5 && mOut < Math.max(8, 0.1 * mIn) && (!quartz || tickAlone());
   // Without a tick/tock pattern, only trust a strong fold. A real watch read
   // at the wrong beat rate still folds sharply; a steady machine noise (a fan,
   // mains hum, USB clicks) whose rhythm divides the period folds weakly into
@@ -1637,7 +1511,15 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     for (let j = 0; j < jo; j++) if (lin[j] >= thr && lin[j + 1] >= thr) { jf = j; break; }
     // Only trust it when the faint first sound would clear the noise
     if (jf >= 0 && linMax >= 250) {
-      const amp = liftAngle / (2 * Math.sin(Math.PI * (jo - jf) * wb / P));
+      // Time both sounds at half their own height and between bins: a whole
+      // bin (0.25 ms) is worth about 9° at a normal amplitude
+      let jt = jf; // top of the unlock bump
+      while (jt + 1 < jo && lin[jt + 1] >= lin[jt]) jt++;
+      let ju = jt;
+      while (ju > 0 && lin[ju - 1] >= 0.5 * lin[jt]) ju--;
+      const edge = (arr, j, h) => j > 0 && arr[j] > arr[j - 1] ? j - 1 + Math.max(0, (h - arr[j - 1]) / (arr[j] - arr[j - 1])) : j;
+      const sweep = edge(nrm, jo, 0.5 * nrm[jd]) - edge(lin, ju, 0.5 * lin[jt]);
+      const amp = liftAngle / (2 * Math.sin(Math.PI * sweep * wb / P));
       if (amp >= 120 && amp <= 360) {
         amplitude = amp;
         unlockAt = jf - pre;                                   // from the tick's loudest sound
@@ -1667,8 +1549,11 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
     }
   }
 
+  if (quartz) { beatError = null; amplitude = null; } // neither exists here
+
   // --- Per-beat trace: locate every tick / tock with its own template ---
   const trace = [];
+  let perSecond = false;
   {
     const L = pre + post + 1, ratio = wb / bd;
     const tm = [new Float32Array(L), new Float32Array(L)];
@@ -1700,13 +1585,24 @@ function analyzeBeats(samples, sr, beatInterval, liftAngle, opts = {}) {
         cand.push({ t: (i0 + b - maxLag - 1 + frac) * bd + pre * wb, beat: 2 * K + c, tock: c === 1, score: sc[b] });
       }
     }
+    // Every standard rate has a beat landing on each tick of a quartz watch
+    // (or every other one), so it can pass for a mechanical one. The giveaway
+    // is that nearly all the sound falls on one beat a second.
+    if (!quartz && cand.length) {
+      const floor = cand.map(p => p.score).sort((a, b) => a - b)[Math.floor(cand.length / 10)];
+      let top = cand[0], all = 0, same = 0;
+      for (const p of cand) { all += p.score - Math.min(floor, p.score); if (p.score > top.score) top = p; }
+      for (const p of cand) { const d = p.t - top.t; if (Math.abs(d - Math.round(d)) < 0.03) same += Math.max(0, p.score - floor); }
+      perSecond = same > 0.6 * all;
+    }
     const medScore = tgMedian(cand.map(p => p.score));
     for (const p of cand) if (p.score >= 0.4 * medScore) trace.push({ t: p.t, beat: p.beat, tock: p.tock });
     trace.sort((a, b) => a.t - b.t);
   }
 
   return {
-    ok: true, rate, rateErr, beatError, beatErrorShaky, amplitude, patternOk,
+    ok: true, rate, rateErr, beatError: perSecond ? null : beatError, beatErrorShaky,
+    amplitude: perSecond ? null : amplitude, patternOk: patternOk && !perSecond, perSecond,
     avgInterval: P / 2, beats: Math.round(quality * dur / (P / 2)),
     duration: dur, contrast: best.contrast, quality, trace, weights
   };
@@ -1735,6 +1631,12 @@ function detectBph(samples, sr, liftAngle, opts = {}, skipBph = 0) {
       if (better(r, best && best.result)) best = { bph, result: r };
     }
   }
+  if (skipBph !== QUARTZ_BPH) {
+    const q = analyzeBeats(samples, sr, 3600 / QUARTZ_BPH, 0, learned ? { weights, weightsOnly: true } : { weights });
+    if (q && q.ok && q.patternOk) return { bph: QUARTZ_BPH, result: q };
+    // One tick a second, but too few of them yet to be sure
+    if (best && best.result.perSecond) return { bph: QUARTZ_BPH, result: { ok: false, contrast: best.result.contrast, duration: best.result.duration, short: true } };
+  }
   return best || { bph: null, result: last };
 }
 
@@ -1751,7 +1653,7 @@ function tgAnalyzeCapture(samples, sr, req) {
   const opts = { weights: req.weights };
   if (req.bph) {
     const result = analyzeBeats(samples, sr, 3600 / req.bph, req.lift, opts);
-    const hinted = !!(req.wantHint && result && result.ok && !result.patternOk);
+    const hinted = !!(req.wantHint && result && !(result.ok && result.patternOk));
     return { bph: req.bph, result, hinted, suggestion: hinted ? suggestBph(samples, sr, req.bph, result.weights) : null };
   }
   if (req.lockedBph) {
@@ -1773,6 +1675,7 @@ let tgJobSeq = 0;
 function tgStartWorker() {
   const src = [
     'const TG = ' + JSON.stringify(TG) + ';',
+    'const QUARTZ_BPH = ' + QUARTZ_BPH + ';',
     'const AUTO_BPH_ORDER = ' + JSON.stringify(AUTO_BPH_ORDER) + ';',
     'const tgBandCache = new WeakMap();',
     ...[tgBiquadCoefs, tgBandEnvelopes, tgMedian, tgFoldSums, tgFold, tgSharpness,
@@ -1875,19 +1778,31 @@ function addCapturedChunk(frame, chunk) {
     captureNextFrame = null;
     recordedAudio = [];
     recordedLen = 0;
+    captureTotal = 0;
+    captureOffsets = [];
     firstPassDue = true;
-    $('tipText').textContent = 'The audio was interrupted, so measuring has started again.';
+    say('The audio was interrupted, so measuring has started again.');
     return; // this chunk may straddle the interruption
   }
   if (gap > 0) pushCaptured(new Float32Array(gap));
   if (frame !== null) captureNextFrame = frame + chunk.length;
   pushCaptured(chunk);
 }
+// Also notes what the phone's clock said as each chunk arrived. Chunks arrive
+// late by varying amounts but never early, so the smallest offset seen is the
+// true one (plus a delay that is the same every time).
+let captureTotal = 0;     // samples since the capture (re)started
+let captureOffsets = [];  // clock minus audio time, one per chunk in recordedAudio
 function pushCaptured(chunk) {
   recordedAudio.push(chunk);
   recordedLen += chunk.length;
+  captureTotal += chunk.length;
+  captureOffsets.push(Date.now() / 1000 - captureTotal / recordedSampleRate);
   const maxSamples = recordedSampleRate * LIVE_WINDOW_SEC;
-  while (recordedLen - recordedAudio[0].length >= maxSamples) recordedLen -= recordedAudio.shift().length;
+  while (recordedLen - recordedAudio[0].length >= maxSamples) {
+    recordedLen -= recordedAudio.shift().length;
+    captureOffsets.shift();
+  }
 }
 
 async function createCaptureNode(ctx) {
@@ -1915,12 +1830,12 @@ async function createCaptureNode(ctx) {
 
 // --- Microphone ---
 async function startMic(quick = false) {
-  if (isRecording) { stopMic(); return; }
+  if (isRecording) { stopMic().then(showResults); return; }
   if (isStartingMic) return; // guard against double-click during async startup
   isStartingMic = true;
   const token = ++startToken;
   const btn = quick ? quickBtn : micBtn;
-  btn.textContent = 'Starting...';
+  btn.textContent = 'Starting…';
   (quick ? micBtn : quickBtn).disabled = true;
   try {
     const ctx = audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1946,8 +1861,8 @@ async function startMic(quick = false) {
     // Unplugged, or permission withdrawn: keep what was captured
     stream.getAudioTracks()[0].onended = () => {
       if (!isRecording || stream !== micStream) return;
-      if (quickRun) finishQuick(); else stopMic();
-      $('tipText').textContent = 'The microphone was disconnected.';
+      if (quickRun) finishQuick(); else stopMic().then(showResults);
+      say('The microphone was disconnected.');
     };
 
     sourceNode = audioCtx.createMediaStreamSource(micStream);
@@ -1966,6 +1881,8 @@ async function startMic(quick = false) {
     // that buffer, exactly as it does on an uploaded file.
     recordedAudio = [];
     recordedLen = 0;
+    captureTotal = 0;
+    captureOffsets = [];
     recordedSampleRate = audioCtx.sampleRate;
     captureNextFrame = null;
     captureBroken = false;
@@ -1991,15 +1908,17 @@ async function startMic(quick = false) {
     recordStart = performance.now();
     isRecording = true;
     isStartingMic = false;
-    quickRun = quick;
+    quickRun = captureLogged = quick;
     btn.textContent = quick ? quickText(0) : 'Stop';
     btn.classList.add('recording');
-    $('tipText').style.color = '';
-    $('tipText').textContent = quick
+    $('signal').hidden = false;
+    $('tips').hidden = true;
+    sizeCanvas(waveCanvas);
+    say(quick
       ? `Measuring for ${QUICK_SEC} seconds. Rest the mic on the watch and keep both still.`
-      : 'Listening... Rest the mic on the watch and keep both still.';
+      : 'Listening… Rest the mic on the watch and keep both still.');
     // Collapse settings and scroll to input on mobile
-    $('mainApp').style.display = 'none';
+    $('mainApp').hidden = true;
     setTimeout(() => {
       btn.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
@@ -2021,13 +1940,12 @@ async function startMic(quick = false) {
       : err.name === 'NotFoundError' ? 'No microphone found.'
       : err.name === 'NotSupportedError' ? 'Microphone not available in this browser. Try opening in Safari.'
       : 'Could not access microphone: ' + err.message;
-    $('tipText').textContent = msg;
-    $('tipText').style.color = '#ff1744';
+    say(msg, true);
   }
 }
 
 function resetMicButtons() {
-  micBtn.textContent = 'Start Microphone';
+  micBtn.textContent = 'Start microphone';
   quickBtn.textContent = `Measure ${QUICK_SEC} s`;
   for (const b of [micBtn, quickBtn]) { b.classList.remove('recording'); b.disabled = false; }
 }
@@ -2040,7 +1958,10 @@ function stopMic(skipAnalysis) {
   quickRun = false;
   clearInterval(liveTimer);
   resetMicButtons();
-  $('mainApp').style.display = '';
+  $('mainApp').hidden = false;
+  $('signal').hidden = true;
+  $('tips').hidden = false;
+  $('howto').hidden = false;
   if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
   if (scriptNode) {
     try { scriptNode.disconnect(); } catch(e){}
@@ -2061,8 +1982,12 @@ function stopMic(skipAnalysis) {
   return (liveJob || Promise.resolve()).then(() => updateLiveResults());
 }
 
+function showResults() {
+  if (!isRecording && !$('resultsCard').hidden) $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 // Ends a timed run (when its time is up, or tapped early): stop, run the
-// final pass over the whole capture, and add the result to the Results Log
+// final pass over the whole capture, and add the result to the results log
 // with the watch and position, so runs in different positions line up.
 function finishQuick() {
   if (!quickRun) return;
@@ -2070,17 +1995,18 @@ function finishQuick() {
   const secs = recordedLen / Math.max(1, recordedSampleRate);
   stopMic().then(() => {
     if (session !== liveSession) return; // Reset in the meantime
-    const t = new Date(), name = `Mic ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    const name = 'Mic ' + new Date().toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const L = liveLast, fixed = selectedBph();
     resultsLog.push({
       name, ...ctx, duration: secs,
       bph: (L && L.bph) || fixed || AUTO_BPH_ORDER[0], auto: fixed === null,
       liftAngle: L ? L.lift : getLiftAngle(),
-      result: L ? L.result : null, suggestion: L ? L.suggestion : null
+      result: L ? L.result : null, suggestion: L ? L.suggestion : null, tick: L ? L.tick : null
     });
+    saveLog();
     renderLog();
-    $('tipText').textContent = `Measured for ${Math.round(secs)} s and added to the Results Log.`;
-    $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    say(`Measured for ${Math.round(secs)} s and added to the results log.`);
+    showResults();
   });
 }
 
@@ -2090,20 +2016,95 @@ function fmtRate(rate) {
 }
 function fmtBeatError(r) {
   if (r.beatError === null) return 'N/A';
-  return r.beatError.toFixed(2) + 'ms' + (r.beatErrorShaky ? ' (uncertain)' : '');
+  return r.beatError.toFixed(2) + ' ms' + (r.beatErrorShaky ? ' (uncertain)' : '');
 }
 function rateClass(rate) {
   const a = Math.abs(rate);
   return a < 5 ? 'good' : a < 15 ? 'warn' : 'bad';
 }
 function bphText(bph, auto) {
+  if (bph === QUARTZ_BPH) return 'Quartz, 1 tick per second' + (auto ? ' (auto)' : '');
   return `${bph.toLocaleString()} BPH` + (auto ? ' (auto)' : '');
 }
 function bphMismatchText(bph, suggestion, auto) {
+  if (bph === QUARTZ_BPH) return `This isn't one tick per second` + (suggestion ? `: it sounds like ${suggestion.toLocaleString()} BPH` : '') + '. Pick the watch or its beat rate, or Auto-detect.';
+  if (suggestion === QUARTZ_BPH) return wrongRateText(suggestion);
   if (auto) return `Couldn't match this to any standard beat rate (closest ${bph.toLocaleString()} BPH), so treat the rate with caution. The signal may be faint, or a steady background noise.`;
   return `Beat pattern doesn't match ${bph.toLocaleString()} BPH` +
     (suggestion ? ` — looks like ${suggestion.toLocaleString()} BPH` : '') +
     '. The rate is still valid; beat error and amplitude need the right beat rate.';
+}
+
+// --- Quartz ---
+// Half a minute can't judge a quartz watch. A good one is within about half a
+// second a day, while the clock a phone samples audio with can be out by
+// several, and many quartz movements correct themselves only every 10 to 60
+// seconds. Over hours, though, the phone's time of day is kept right by the
+// network. So each reading notes where in the second the ticks fall, and the
+// rate is how far that has moved by a later reading.
+const QUARTZ_READ_ERR = 0.15;  // seconds between two readings: clock sync and mic delay
+const QUARTZ_MAX_RATE = 0.5;   // s/d (15 s a month), assumed until readings show better
+const QUARTZ_MIN_DAYS = 3.5 / 24;
+const wrapSec = (d) => d - Math.round(d); // to within half a second either way
+
+// Where in the second the ticks fall by the phone's clock, and when
+function tickPhase(trace, clockStart) {
+  if (trace.length < 3 || !isFinite(clockStart)) return null;
+  const ref = clockStart + trace[0].t;
+  const d = trace.map(p => wrapSec(clockStart + p.t - ref));
+  const at = clockStart + (trace[0].t + trace[trace.length - 1].t) / 2;
+  const x = ref + tgMedian(d);
+  return { at, phase: x - Math.floor(x) };
+}
+
+// Follows one watch's readings up to `tick`. The ticks only say where in the
+// second the watch is, so whole seconds have to be inferred: from the usual
+// limits of a quartz watch at first, then from its own rate as that becomes
+// known. A gap too long for that, or a jump (the watch was set), starts over.
+function quartzDrift(watch, tick) {
+  if (!watch || !tick) return null;
+  const past = resultsLog.filter(e => e.watch === watch && e.bph === QUARTZ_BPH && e.tick && e.tick.at < tick.at - 1)
+    .map(e => e.tick).sort((a, b) => a.at - b.at);
+  let run = [], restarted = false;
+  for (const t of [...past, tick]) {
+    const pt = { at: t.at, phase: t.phase, off: 0 };
+    if (run.length) {
+      const a = run[0], z = run[run.length - 1], span = (z.at - a.at) / 86400, gap = (t.at - z.at) / 86400;
+      const known = span > 0 && QUARTZ_READ_ERR / span < QUARTZ_MAX_RATE;
+      const expect = z.off + (known ? z.off / span : 0) * gap;
+      const doubt = (known ? QUARTZ_READ_ERR / span : QUARTZ_MAX_RATE) * gap;
+      pt.off = expect + wrapSec(a.phase - t.phase - expect); // earlier in the second = gained
+      restarted = doubt > 0.55 || Math.abs(pt.off - expect) > Math.max(0.3, doubt + QUARTZ_READ_ERR);
+      if (restarted) { run = []; pt.off = 0; }
+    }
+    run.push(pt);
+  }
+  const a = run[0], z = run[run.length - 1], days = (z.at - a.at) / 86400;
+  if (days < QUARTZ_MIN_DAYS) return { days, restarted, rate: null };
+  return { days, restarted, rate: (z.off - a.off) / days, err: QUARTZ_READ_ERR / days };
+}
+
+// What to show for a quartz reading, in the results, the log and copied text
+function quartzView(result, watch, tick, live) {
+  const d = quartzDrift(watch, tick), steady = result.quality >= 0.7 && Math.abs(result.rate) < 20;
+  if (d && d.rate !== null) {
+    const a = Math.abs(d.rate), span = d.days < 2 ? `${Math.round(d.days * 24)} hours` : `${d.days.toFixed(1)} days`;
+    const month = Math.round(d.rate * 30);
+    return {
+      rate: (d.rate >= 0 ? '+' : '') + d.rate.toFixed(2), cls: a <= 0.5 ? 'good' : a <= 1 ? 'warn' : 'bad',
+      err: d.err.toFixed(2), unit: `seconds / day · ±${d.err.toFixed(2)}`, span,
+      note: `Measured over ${span}: about ${month >= 0 ? '+' : ''}${month} seconds a month. Assumes it wasn't set in between and isn't out by a whole second.`
+    };
+  }
+  const again = 'Measure again 4 to 12 hours after this reading, without setting the watch, to get its rate.';
+  return {
+    rate: null, word: steady ? 'Ticking' : 'Uneven', cls: steady ? 'good' : 'warn', unit: 'one tick per second',
+    note: !steady ? 'Some ticks are missing or irregular. Hold the watch still against the mic and try again; if it keeps happening, the battery may be low.'
+      : !tick ? 'Its rate needs two live readings a few hours apart: a recording doesn\u2019t say what time it was made.'
+      : !watch ? 'To get its rate, pick \u201CQuartz watch\u201D in Settings and take two readings 4 to 12 hours apart.'
+      : d && d.restarted ? 'The last reading was too long ago to compare, or the watch has been set, so this is a new starting point. ' + again
+      : live ? 'Tap Measure 30 s now and again 4 to 12 hours later, without setting the watch, to get its rate.' : again
+  };
 }
 
 // --- Live mic results ---
@@ -2112,9 +2113,8 @@ function bphMismatchText(bph, suggestion, auto) {
 // Start and Reset bump liveSession so a late reply can't touch the new state.
 let liveJob = null, liveSession = 0;
 function updateLiveResults() {
-  $('timingCard').style.display = '';
-  $('resultsCard').style.display = '';
-  if (!(recordedSampleRate > 0 && recordedLen >= recordedSampleRate * LIVE_MIN_SEC)) {
+  $('resultsCard').hidden = false;
+  if (!(recordedSampleRate > 0 && recordedLen >= recordedSampleRate * minSeconds())) {
     liveLast = null;
     showLiveResult(null);
     return liveJob || Promise.resolve();
@@ -2140,6 +2140,8 @@ function updateLiveResults() {
     wantHint: !auto && (!liveBphHint || liveBphHint.bph !== fixed)
   };
   const session = liveSession, sr = recordedSampleRate;
+  // The phone's time at the start of this stretch of audio
+  const clockStart = captureOffsets.reduce((a, b) => Math.min(a, b), Infinity) + (captureTotal - useLen) / sr;
   liveJob = tgRun(merged, sr, req).then(out => {
     liveJob = null;
     if (session !== liveSession) return;
@@ -2150,10 +2152,13 @@ function updateLiveResults() {
       else if (++liveAutoMiss >= 2) { liveAutoBph = null; liveAutoMiss = 0; }
     }
     liveWeights = good ? result.weights : null;
-    if (out.hinted) liveBphHint = { bph: fixed, suggestion: out.suggestion };
+    // With no reading and no better rate either, there may be no watch on the
+    // mic yet: look again next time (the same work Auto does then)
+    if (out.hinted && (good || out.suggestion)) liveBphHint = { bph: fixed, suggestion: out.suggestion };
     const suggestion = !auto && liveBphHint && liveBphHint.bph === fixed ? liveBphHint.suggestion : null;
-    liveLast = { result, bph: out.bph, suggestion, lift };
-    showLiveResult(result, out.bph, auto, suggestion, lift);
+    const tick = out.bph === QUARTZ_BPH && good && result.patternOk ? tickPhase(result.trace, clockStart) : null;
+    liveLast = { result, bph: out.bph, suggestion, lift, tick };
+    showLiveResult(result, out.bph, auto, suggestion, lift, tick);
     drawTrace();
   }, err => {
     liveJob = null;
@@ -2162,36 +2167,52 @@ function updateLiveResults() {
   return liveJob;
 }
 
-function showLiveResult(result, bph, auto, suggestion, lift) {
+function showLiveResult(result, bph, auto, suggestion, lift, tick) {
   if (auto === undefined) auto = selectedBph() === null;
   updateAutoInfo(auto && result && result.ok ? bph : null);
 
   const copyBtn = $('copyLiveBtn');
   if (!result || !result.ok) {
     liveTrace = null;
+    $('timingCard').hidden = true;
     clearLiveValues();
     if (result) {
-      $('statusText').textContent = auto
+      $('statusText').textContent = result.short ? quartzShortText : auto
         ? 'No clear tick signal yet — rest the mic firmly on the watch.'
+        : suggestion ? wrongRateText(suggestion)
         : 'No clear tick signal — check the beat rate setting and rest the mic firmly on the watch.';
-      $('statusText').className = 'status';
     } else if (isRecording && recordedLen === 0 && performance.now() - recordStart > 2500) {
       if (audioCtx) audioCtx.resume().catch(() => {});
       $('statusText').textContent = 'No audio is arriving from the microphone. Stop, then start again.';
-      $('statusText').className = 'status';
     } else if (isRecording) {
       const bufSec = recordedLen / Math.max(1, recordedSampleRate);
-      $('statusText').textContent = `Buffering audio... (${bufSec.toFixed(1)}s / ${LIVE_MIN_SEC}s minimum)`;
-      $('statusText').className = 'status active';
+      $('statusText').textContent = `Collecting audio… (${bufSec.toFixed(1)}s / ${minSeconds()}s minimum)`;
     } else {
       $('statusText').textContent = 'Not enough audio captured for analysis.';
-      $('statusText').className = 'status';
     }
     return;
   }
 
   const { rate, rateErr, beatError, beatErrorShaky, amplitude, avgInterval, beats, duration, patternOk } = result;
   liveTrace = { points: result.trace, interval: 3600 / bph };
+  $('timingCard').hidden = result.trace.length < 3;
+  if (isRecording) $('howto').hidden = true; // placed right: the reading matters more now
+
+  if (bph === QUARTZ_BPH && patternOk) {
+    const v = quartzView(result, resultContext().watch, tick, !captureLogged);
+    showQuartzCard(true);
+    liveTrace = null; // its slope would be the phone's audio clock, not the watch
+    $('timingCard').hidden = true;
+    $('rateLabel').textContent = v.rate === null ? 'Quartz' : 'Rate';
+    $('rateVal').textContent = v.rate === null ? v.word : v.rate;
+    $('rateVal').className = 'result-value ' + v.cls;
+    $('rateUnit').textContent = v.unit;
+    $('statusText').textContent = v.note;
+    copyBtn.hidden = false;
+    copyBtn._liveResult = { quartz: v, beats, duration: duration.toFixed(1), bph, auto };
+    return;
+  }
+  showQuartzCard(false);
 
   $('rateVal').textContent = fmtRate(rate);
   $('rateVal').className = 'result-value ' + rateClass(rate) + (rateErr > 2 || (auto && !patternOk) ? ' low-conf' : '');
@@ -2218,9 +2239,8 @@ function showLiveResult(result, bph, auto, suggestion, lift) {
     statusMsg += ' — beat error uncertain';
   }
   $('statusText').textContent = statusMsg;
-  $('statusText').className = 'status active';
 
-  copyBtn.style.display = '';
+  copyBtn.hidden = false;
   copyBtn._liveResult = {
     rate: fmtRate(rate), rateErr: rateErr.toFixed(1),
     beatError: fmtBeatError(result),
@@ -2231,23 +2251,30 @@ function showLiveResult(result, bph, auto, suggestion, lift) {
   };
 }
 
+// Beat error and amplitude belong to a balance wheel
+function showQuartzCard(on) {
+  $('rateLabel').textContent = 'Rate';
+  for (const id of ['beatErrVal', 'ampVal']) $(id).parentElement.hidden = on;
+}
+
 function clearLiveValues() {
+  showQuartzCard(selectedBph() === QUARTZ_BPH);
   for (const id of ['rateVal', 'beatErrVal', 'ampVal']) {
     $(id).textContent = '--';
     $(id).className = 'result-value';
   }
   $('rateUnit').textContent = 'seconds / day';
   const cb = $('copyLiveBtn');
-  cb.style.display = 'none';
+  cb.hidden = true;
   cb._liveResult = null;
 }
 
 // Under the beat-rate menu: what Auto found
 function updateAutoInfo(bph) {
   const el = $('bphAutoInfo');
-  if (selectedBph() !== null || !bph) { el.style.display = 'none'; return; }
-  el.textContent = `Detected ${bph.toLocaleString()} bph (${bph / 7200} Hz).`;
-  el.style.display = '';
+  el.hidden = selectedBph() !== null || !bph;
+  if (el.hidden) return;
+  el.textContent = bph === QUARTZ_BPH ? 'Detected a quartz watch (1 tick per second).' : `Detected ${bph.toLocaleString()} bph (${bph / 7200} Hz).`;
 }
 
 // --- File upload (supports multiple) ---
@@ -2266,12 +2293,11 @@ function decodeAudio(bytes) {
 async function processFiles(files) {
   const chosenBph = selectedBph(), auto = chosenBph === null;
   const liftAngle = getLiftAngle();
-  const ctx = resultContext(), tip = $('tipText');
+  const ctx = resultContext();
   const req = { bph: chosenBph, lift: liftAngle, weights: null, lockedBph: null, wantHint: true };
-  tip.style.color = '';
 
   for (const file of files) {
-    tip.textContent = `Processing "${file.name}"...`;
+    say(`Processing "${file.name}"…`);
     const entry = { name: file.name.replace(/\.[^.]+$/, '') || 'audio', bph: chosenBph || AUTO_BPH_ORDER[0],
                     auto, liftAngle, ...ctx, duration: 0, result: null, suggestion: null };
     try {
@@ -2289,67 +2315,100 @@ async function processFiles(files) {
       entry.error = err.message;
     }
     resultsLog.push(entry);
+    saveLog();
     renderLog(); // show each result as it's ready
   }
 
-  tip.textContent = `Done — processed ${files.length} file${files.length > 1 ? 's' : ''}.`;
+  say(`Done — processed ${files.length} file${files.length > 1 ? 's' : ''}.`);
   $('logCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function wrongRateText(suggestion) {
+  if (suggestion === QUARTZ_BPH) return 'This sounds like a quartz watch. Pick \u201CQuartz watch\u201D in Settings and measure again.';
+  return `This sounds like ${suggestion.toLocaleString()} BPH. Pick that beat rate, or Auto-detect, and measure again.`;
+}
+const quartzShortText = `This sounds like a quartz watch, which needs at least ${QUARTZ_MIN_SEC} seconds of ticking.`;
 function noResultText(entry) {
+  if (entry.result && entry.result.short) return quartzShortText;
+  if (entry.result && entry.suggestion) return wrongRateText(entry.suggestion);
   return entry.result
     ? `No clear tick signal in ${entry.duration.toFixed(1)}s — ` + (entry.auto ? 'rest the mic firmly on the watch' : 'check the beat rate setting and rest the mic firmly on the watch')
-    : `Recording too short or silent (${entry.duration.toFixed(1)}s) — need at least ${LIVE_MIN_SEC} seconds`;
+    : `Recording too short or silent (${entry.duration.toFixed(1)}s) — need at least ${entry.bph === QUARTZ_BPH ? QUARTZ_MIN_SEC : LIVE_MIN_SEC} seconds`;
 }
 
-// --- Render results log ---
-function renderLog() {
-  const container = $('logEntries');
-  container.innerHTML = '';
-  $('logCard').style.display = resultsLog.length ? '' : 'none';
-
-  for (const entry of resultsLog) {
-    const div = document.createElement('div');
-    div.className = 'result-entry';
-
-    if (entry.error) {
-      div.innerHTML = `
-        <div class="result-entry-header">
-          <span class="result-entry-name">${esc(entry.name)}</span>
-          <span class="result-entry-rate bad">Error</span>
-        </div>
-        <div class="result-entry-details">${esc(entry.error)}</div>`;
-    } else if (!entry.result || !entry.result.ok) {
-      div.innerHTML = `
-        <div class="result-entry-header">
-          <span class="result-entry-name">${esc(entry.name)}</span>
-          <span class="result-entry-rate" style="color:#6b7a99;">--</span>
-        </div>
-        <div class="result-entry-details">${noResultText(entry)}</div>`;
-    } else {
-      const r = entry.result;
-      const notes = [];
-      if (!r.patternOk) notes.push(bphMismatchText(entry.bph, entry.suggestion, entry.auto));
-      const ctxLine = contextText(entry);
-      if (r.quality < 0.7) notes.push(`Only ${(r.quality * 100).toFixed(0)}% of the recording had a usable tick signal`);
-
-      div.innerHTML = `
-        <div class="result-entry-header">
-          <span class="result-entry-name">${esc(entry.name)}</span>
-          <span class="result-entry-rate ${rateClass(r.rate)}">${fmtRate(r.rate)} s/d</span>
-        </div>
-        <div class="result-entry-details">
-          ${ctxLine ? esc(ctxLine) + '<br>' : ''}
-          &plusmn;${r.rateErr.toFixed(1)} s/d &middot; ${bphText(entry.bph, entry.auto)} &middot; ${r.beats} beats &middot; ${r.duration.toFixed(1)}s<br>
-          Beat error: ${fmtBeatError(r)} &middot;
-          Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '&deg; (lift ' + entry.liftAngle + '&deg;)'} &middot;
-          Avg: ${(r.avgInterval * 1000).toFixed(3)}ms
-        </div>
-        ${notes.map(n => `<div class="result-entry-note">${n}</div>`).join('')}`;
-    }
-
-    container.appendChild(div);
+// --- Results log ---
+// Kept in this browser: phones reload pages they've had in the background,
+// which would lose a half-finished comparison of positions. The per-beat
+// trace is dropped, as only the live card draws it.
+const LOG_KEY = 'timegrapher.log';
+function saveLog() {
+  try {
+    const slim = (r) => r && { ...r, trace: undefined, weights: undefined };
+    localStorage.setItem(LOG_KEY, JSON.stringify(resultsLog.slice(-50).map(e => ({ ...e, result: slim(e.result) }))));
+  } catch (e) { /* storage blocked or full: the log lasts until the page closes */ }
+}
+function loadLog() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+    if (Array.isArray(saved)) resultsLog.push(...saved.filter(e => e && typeof e.name === 'string' && e.bph > 0));
+    renderLog();
+  } catch (e) { // unreadable: start afresh rather than fail to load
+    resultsLog.length = 0;
+    try { localStorage.removeItem(LOG_KEY); } catch (_) {}
+    renderLog();
   }
+}
+
+// A watch is judged on how it runs across positions: average rate, and the
+// spread between the fastest and slowest. Uses each position's latest reading.
+// Only for a watch picked from the list: unnamed readings may be of several.
+function positionSummaries() {
+  const watches = new Map();
+  for (const e of resultsLog) {
+    const key = e.watch;
+    if (!key || e.bph === QUARTZ_BPH || !e.position || !e.result || !e.result.ok || !e.result.patternOk) continue;
+    if (!watches.has(key)) watches.set(key, new Map());
+    watches.get(key).set(e.position, e.result.rate);
+  }
+  return [...watches].filter(([, m]) => m.size > 1).map(([name, m]) => {
+    const r = [...m.values()];
+    return { name, n: r.length, avg: r.reduce((a, b) => a + b, 0) / r.length, spread: Math.max(...r) - Math.min(...r) };
+  });
+}
+const summaryText = (p) => `${p.name}, ${p.n} positions: average ${fmtRate(p.avg)} s/d, spread ${p.spread.toFixed(1)} s/d`;
+
+function renderLog() {
+  $('logCard').hidden = !resultsLog.length;
+  $('logEntries').innerHTML = resultsLog.map(entry => {
+    const r = entry.result, ok = !entry.error && r && r.ok, ctxLine = contextText(entry);
+    const head = (cls, text) => `
+      <div class="result-entry-header">
+        <span class="result-entry-name">${esc(entry.name)}</span>
+        <span class="result-entry-rate ${cls}">${text}</span>
+      </div>${ctxLine ? `<div class="result-entry-context">${esc(ctxLine)}</div>` : ''}`;
+    if (!ok) return `<div class="result-entry">${head(entry.error ? 'bad' : '', entry.error ? 'Error' : '--')}
+      <div class="result-entry-details">${esc(entry.error || noResultText(entry))}</div></div>`;
+    if (entry.bph === QUARTZ_BPH && r.patternOk) {
+      const v = quartzView(r, entry.watch, entry.tick);
+      return `<div class="result-entry">${head(v.cls, v.rate === null ? v.word : v.rate + ' s/d')}
+        <div class="result-entry-details">${v.rate === null ? '' : `±${v.err} s/d. `}${esc(bphText(entry.bph, entry.auto))}, ${r.beats} ticks in ${r.duration.toFixed(1)} s</div>
+        <div class="result-entry-note">${esc(v.note)}</div></div>`;
+    }
+    const notes = [];
+    if (!r.patternOk) notes.push(bphMismatchText(entry.bph, entry.suggestion, entry.auto));
+    if (r.quality < 0.7) notes.push(`Only ${(r.quality * 100).toFixed(0)}% of the recording had a usable tick signal`);
+    return `<div class="result-entry">${head(rateClass(r.rate) + (entry.auto && !r.patternOk ? ' low-conf' : ''), fmtRate(r.rate) + ' s/d')}
+      <dl class="result-entry-stats">
+        <dt>Uncertainty</dt><dd>±${r.rateErr.toFixed(1)} s/d</dd>
+        <dt>Beat error</dt><dd>${r.beatError === null ? '--' : r.beatError.toFixed(2) + ' ms' + (r.beatErrorShaky ? ' ?' : '')}</dd>
+        <dt>Amplitude</dt><dd>${r.amplitude === null ? '--' : Math.round(r.amplitude) + '°'}</dd>
+      </dl>
+      <div class="result-entry-details">${bphText(entry.bph, entry.auto)}, lift ${entry.liftAngle}°, ${r.beats} beats in ${r.duration.toFixed(1)} s</div>
+      ${notes.map(n => `<div class="result-entry-note">${esc(n)}</div>`).join('')}</div>`;
+  }).join('');
+  const sums = positionSummaries();
+  $('logSummary').hidden = !sums.length;
+  $('logSummary').innerHTML = sums.map(p => `<p>${esc(summaryText(p))}</p>`).join('');
 }
 
 // --- Copy results as text ---
@@ -2357,7 +2416,7 @@ function copyText(text, btn) {
   const done = () => {
     btn.textContent = 'Copied!';
     btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = 'Copy Results'; btn.classList.remove('copied'); }, 2000);
+    setTimeout(() => { btn.textContent = 'Copy results'; btn.classList.remove('copied'); }, 2000);
   };
   const fallback = () => {
     const ta = document.createElement('textarea');
@@ -2384,10 +2443,17 @@ function copyResults() {
     } else {
       const r = entry.result;
       const ctxLine = contextText(entry);
-      lines.push(`${entry.name}${ctxLine ? ' (' + ctxLine + ')' : ''}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${fmtBeatError(r)} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${bphText(entry.bph, entry.auto)} | ${r.beats} beats`);
+      if (entry.bph === QUARTZ_BPH && r.patternOk) {
+        const v = quartzView(r, entry.watch, entry.tick);
+        lines.push(`${entry.name}${ctxLine ? ' (' + ctxLine + ')' : ''}: ${v.rate === null ? v.word : `${v.rate} s/d (±${v.err}) over ${v.span}`} | ${bphText(entry.bph, entry.auto)}`);
+        continue;
+      }
+      lines.push(`${entry.name}${ctxLine ? ' (' + ctxLine + ')' : ''}: ${fmtRate(r.rate)} s/d (±${r.rateErr.toFixed(1)}) | Beat error: ${fmtBeatError(r)} | Amplitude: ${r.amplitude === null ? 'N/A' : Math.round(r.amplitude) + '° (lift ' + entry.liftAngle + '°)'} | ${bphText(entry.bph, entry.auto)} | ${r.beats} beats | Avg interval: ${(r.avgInterval * 1000).toFixed(3)} ms`);
       if (!r.patternOk) lines.push('  (' + bphMismatchText(entry.bph, entry.suggestion, entry.auto) + ')');
     }
   }
+  const sums = positionSummaries();
+  if (sums.length) lines.push('', ...sums.map(summaryText));
   copyText(lines.join('\n'), $('copyBtn'));
 }
 
@@ -2405,12 +2471,6 @@ function drawTrace() {
 
   dotCtx.fillStyle = '#0d1220';
   dotCtx.fillRect(0, 0, w, h);
-  dotCtx.strokeStyle = '#1e2a42';
-  dotCtx.lineWidth = 1;
-  dotCtx.beginPath();
-  dotCtx.moveTo(0, midY);
-  dotCtx.lineTo(w, midY);
-  dotCtx.stroke();
 
   const ref = pts[0];
   const devs = pts.map(p => ((p.t - ref.t) - (p.beat - ref.beat) * T0) * 1000);
@@ -2420,7 +2480,15 @@ function drawTrace() {
   const maxDev = Math.max(0.5, spread[Math.floor((spread.length - 1) * 0.98)] * 1.15);
   const scale = (h * 0.42) / maxDev;
   const tMin = ref.t, tSpan = Math.max(1e-6, pts[pts.length - 1].t - tMin);
-  const pad = 6 * devicePixelRatio;
+  const dpr = devicePixelRatio, pad = 6 * dpr;
+
+  // Centre line, and a fainter line every 5 seconds
+  dotCtx.lineWidth = Math.max(1, Math.round(dpr));
+  const line = (x0, y0, x1, y1) => { dotCtx.beginPath(); dotCtx.moveTo(x0, y0); dotCtx.lineTo(x1, y1); dotCtx.stroke(); };
+  dotCtx.strokeStyle = '#161f34';
+  for (let t = 5; t < tSpan; t += 5) { const x = Math.round(pad + t / tSpan * (w - 2 * pad)); line(x, 0, x, h); }
+  dotCtx.strokeStyle = '#2a3858';
+  line(0, midY, w, midY);
 
   for (let i = 0; i < pts.length; i++) {
     const x = pad + (pts[i].t - tMin) / tSpan * (w - 2 * pad);
@@ -2432,17 +2500,20 @@ function drawTrace() {
     dotCtx.fill();
   }
 
-  // Scale labels on a backing so dots passing underneath don't garble them
-  const dpr = devicePixelRatio, inset = 3 * dpr;
-  dotCtx.font = `${10 * dpr}px sans-serif`;
+  // Scale labels in the two corners the trace stays out of: a fast watch climbs
+  // to the top right, a slow one falls to the bottom right. The backing keeps
+  // them readable if a stray dot passes underneath.
+  const inset = 3 * dpr, third = Math.ceil(devs.length / 3);
+  const rising = tgMedian(devs.slice(-third)) <= tgMedian(devs.slice(0, third));
+  dotCtx.font = `${10 * dpr}px ${CANVAS_FONT}`;
   dotCtx.textAlign = 'left';
   dotCtx.textBaseline = 'middle';
-  for (const [text, y] of [[`early +${maxDev.toFixed(2)} ms`, 10 * dpr], [`late −${maxDev.toFixed(2)} ms`, h - 10 * dpr]]) {
-    const tw = dotCtx.measureText(text).width;
+  for (const [text, y, left] of [[`early +${maxDev.toFixed(1)} ms`, 11 * dpr, rising], [`late −${maxDev.toFixed(1)} ms`, h - 11 * dpr, !rising]]) {
+    const tw = dotCtx.measureText(text).width, x = left ? 3 * dpr : w - tw - 2 * inset - 3 * dpr;
     dotCtx.fillStyle = 'rgba(13, 18, 32, 0.85)';
-    dotCtx.fillRect(2 * dpr, y - 7 * dpr, tw + 2 * inset, 14 * dpr);
-    dotCtx.fillStyle = '#6b7a99';
-    dotCtx.fillText(text, 2 * dpr + inset, y);
+    dotCtx.fillRect(x, y - 7 * dpr, tw + 2 * inset, 14 * dpr);
+    dotCtx.fillStyle = '#97a3bd';
+    dotCtx.fillText(text, x + inset, y);
   }
 }
 
@@ -2495,13 +2566,18 @@ $('copyLiveBtn').addEventListener('click', function(e) {
   e.preventDefault();
   const r = this._liveResult;
   if (!r) return;
-  const lines = [
+  const lines = r.quartz ? [
+    'Watch Timegrapher — Live Mic',
+    '',
+    r.quartz.rate === null ? r.quartz.word : `Rate: ${r.quartz.rate} s/d (±${r.quartz.err}) over ${r.quartz.span}`,
+    bphText(r.bph, r.auto)
+  ] : [
     'Watch Timegrapher — Live Mic',
     '',
     `Rate: ${r.rate} s/d (±${r.rateErr})`,
     `Beat error: ${r.beatError}`,
     `Amplitude: ${r.amplitude}`,
-    `Avg interval: ${r.avgInterval}ms`,
+    `Avg interval: ${r.avgInterval} ms`,
     `${r.beats} beats over ${r.duration}s`,
     bphText(r.bph, r.auto)
   ];
@@ -2511,18 +2587,29 @@ $('copyLiveBtn').addEventListener('click', function(e) {
   copyText(lines.join('\n'), this);
 });
 
-$('clearLogBtn').addEventListener('click', function(e) {
-  e.preventDefault();
+// Two taps, since the log is kept between visits
+let clearArmed = 0;
+$('clearLogBtn').addEventListener('click', function() {
+  clearTimeout(clearArmed);
+  const disarm = () => { clearArmed = 0; this.textContent = 'Clear'; };
+  if (!clearArmed) {
+    this.textContent = 'Tap again to clear';
+    clearArmed = setTimeout(disarm, 3000);
+    return;
+  }
+  disarm();
   resultsLog.length = 0;
+  saveLog();
   renderLog();
 });
-
-const defaultTip = $('tipText').innerHTML;
+loadLog();
 
 function resetMic() {
   stopMic(true);
   recordedAudio = [];
   recordedLen = 0;
+  captureTotal = 0;
+  captureOffsets = [];
   liveTrace = null;
   liveLast = null;
   liveBphHint = null;
@@ -2531,13 +2618,10 @@ function resetMic() {
   liveSession++;
   clearLiveValues();
   $('statusText').textContent = '';
-  $('timingCard').style.display = 'none';
-  $('resultsCard').style.display = 'none';
-  setLevel(0);
+  $('timingCard').hidden = true;
+  $('resultsCard').hidden = true;
   updateAutoInfo(null);
-  $('tipText').style.color = '';
-  $('tipText').innerHTML = defaultTip;
-  paintIdleWave();
+  say('');
 }
 
 // --- Visit counter ---
